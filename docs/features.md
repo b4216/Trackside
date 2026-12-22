@@ -118,6 +118,8 @@ Full guide: [race-director.md](race-director.md).
   tools that read CarrotBlender work without it. It is on by default.
 - **Local plugins** automatically discovers `<name>.menu.cfg` schema files in `trackside_plugins\` and renders `toggle`, `choice`, `info`, and `reset` controls backed by `<name>.cfg`.
 
+Full guide: [plugins.md](plugins.md).
+
 ## About
 
 - **Updates** and the version list (see [Updating](../README.md#updating)).

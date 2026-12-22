@@ -84,8 +84,18 @@ Press **Insert** in the game to open the menu. Every panel is described in
 - **Energy counter** shows JP-style `<current> / <max>` energy numbers inside the career energy bar
   with color-coded training energy previews and live updates.
 - **Local plugins (`*.menu.cfg`)** discovers schema files in `trackside_plugins\` and exposes
-  standalone plugin settings under **Plugins → Local plugins**.
+  standalone plugin settings under **Plugins → Local plugins** — see [docs/plugins.md](docs/plugins.md)
+  for the plugin authoring guide.
 - **Streamer mode** hides everything Trackside draws.
+
+---
+
+## Writing plugins
+
+This fork automatically loads plugin DLLs from `trackside_plugins\` (both standalone native DLLs and
+Hachimi SDK v3 plugins) and builds native settings cards under **Plugins → Local plugins** from
+declarative `*.menu.cfg` schema files. See **[docs/plugins.md](docs/plugins.md)** for the full
+loader lifecycle, `*.menu.cfg` schema reference, and a live-reloading Rust example.
 
 ---
 
