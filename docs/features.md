@@ -95,9 +95,7 @@ Full guide: [race-director.md](race-director.md).
   it is on. Your menu key still opens the menu so you can turn it back off.
 - **Affinity numbers** show the exact succession affinity on the Legacy Select screen, for the pair
   and for each parent. Drag the numbers anywhere and resize them.
-- **Energy counter** shows JP-style `<current> / <max>` energy numbers anchored directly over the
-  career energy bar. Tracks training hover previews, drain countdowns, Wit recovery, events,
-  Rest/Recreation, and max energy changes. Drag to adjust alignment or resize it.
+- **Energy counter** shows JP-style `<current> / <max>` energy numbers natively inside the career energy bar, with color-coded training energy previews and live updates across trainings, Wit recovery, events, Rest/Recreation, and max energy changes. Toggle on/off and adjust text size under **Interface → Energy counter**.
 - **Intro video** plays your own video when the game starts. See
   [custom-intro.md](custom-intro.md).
 
@@ -118,6 +116,7 @@ Full guide: [race-director.md](race-director.md).
 - **Companion feed (CarrotBlender)** sends the game's data to companion tools on local UDP port
   17230, the same way the [CarrotBlender](https://github.com/qwcan/CarrotBlender) plugin does, so
   tools that read CarrotBlender work without it. It is on by default.
+- **Local plugins** automatically discovers `<name>.menu.cfg` schema files in `trackside_plugins\` and renders `toggle`, `choice`, `info`, and `reset` controls backed by `<name>.cfg`.
 
 ## About
 

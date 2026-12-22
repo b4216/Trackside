@@ -4,6 +4,8 @@ Trackside is an in-game overlay for **Umamusume Pretty Derby** (Steam, Global ve
 single DLL that loads with the game and draws its menu and panels inside the game window. There is
 no separate app to run. Start the game and press **Insert** to open the menu.
 
+This is a fork of [TheCing/Trackside](https://github.com/TheCing/Trackside) (based on v1.0.14).
+
 > **Disclaimer.** Trackside is an unofficial third-party tool. Like any mod that touches the game,
 > Hachimi included, it is against the game's Terms of Service and carries a small but real risk of
 > an account ban. Use it at your own risk.
@@ -13,7 +15,7 @@ no separate app to run. Start the game and press **Insert** to open the menu.
 ## Install
 
 1. Close the game.
-2. Download a zip from the [Releases](https://github.com/TheCing/Trackside/releases) page.
+2. Download a zip from the [Releases](https://github.com/b4216/Trackside/releases) page.
    - **`Trackside.zip`** is the standard build. Most people want this one.
    - **`Trackside+Hachimi.zip`** is for people who also run Hachimi (see below).
 3. Extract it into the game folder, next to `UmamusumePrettyDerby.exe` (usually
@@ -52,7 +54,7 @@ fetches the new build. Press **Restart now** to load it.
 - **Don't ask again for this version** hides that one version. A later release still shows up.
 - **About → Updates** has **Check for updates** and a list of released versions, so you can switch
   to another one, older ones included.
-- To update by hand, download the zip from [Releases](https://github.com/TheCing/Trackside/releases)
+- To update by hand, download the zip from [Releases](https://github.com/b4216/Trackside/releases)
   and extract it over your install.
 
 ---
@@ -79,6 +81,10 @@ Press **Insert** in the game to open the menu. Every panel is described in
 - **Affinity numbers** show the exact succession affinity on the Legacy Select screen.
 - **horseACT** installs in one click for race viewers such as [Hakuraku](https://hakuraku.moe),
   and Trackside can also export your veterans and feed companion tools.
+- **Energy counter** shows JP-style `<current> / <max>` energy numbers inside the career energy bar
+  with color-coded training energy previews and live updates.
+- **Local plugins (`*.menu.cfg`)** discovers schema files in `trackside_plugins\` and exposes
+  standalone plugin settings under **Plugins → Local plugins**.
 - **Streamer mode** hides everything Trackside draws.
 
 ---
