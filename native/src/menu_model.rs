@@ -75,6 +75,7 @@ pub enum Custom {
     SkillAdvisor,    // End-of-career skill buy optimizer (manual Gameplay tab)
     CareerLog,
     HorseAct,        // horseACT plugin manager — install / update / active state
+    LocalPlugins,    // Generic *.menu.cfg standalone plugin settings
     RaceSummary,     // post-race summary — reopen button + last race line
     ResetRun,        // Give up the current career and start the next (two-click confirm)
     ScreenProbe,     // Dev: dump the live screen's classes + buttons (About -> Diagnostics)       // Career Log — toggle + on-disk/session status
@@ -105,6 +106,7 @@ impl Custom {
             Custom::SkillAdvisor => "ui:skilladvisor",
             Custom::CareerLog => "ui:careerlog",
             Custom::HorseAct => "ui:horseact",
+            Custom::LocalPlugins => "ui:localplugins",
             Custom::RaceSummary => "ui:racesummary",
             Custom::ResetRun => "ui:resetrun",
             Custom::ScreenProbe => "ui:screenprobe",
@@ -486,18 +488,26 @@ pub fn model() -> Vec<Tab> {
     tabs.push(Tab {
         name: "Plugins",
         icon: '\u{E71D}',
-        sections: vec![Section {
-            title: "Companion plugins",
-            icon: '\u{E7C3}',
-            blurb: "horseACT runs here as a plugin, straight from its own releases. The built-in exporters stay as a fallback and stand down while it is active.",
-            controls: vec![
-                Ctrl::Custom(Custom::HorseAct),
-                Ctrl::Toggle { id: "rex", label: "Legacy race export (built-in)", get: crate::settings::race_export, set: crate::settings::set_race_export },
-                Ctrl::Toggle { id: "vex", label: "Legacy veterans export (built-in)", get: crate::settings::umas_export, set: crate::settings::set_umas_export },
-                Ctrl::Toggle { id: "cbr", label: "Companion feed (CarrotBlender)", get: crate::friendlyplugins::bridge_enabled, set: crate::friendlyplugins::set_bridge_enabled },
-                Ctrl::Custom(Custom::UmaExtract),
-            ],
-        }],
+        sections: vec![
+            Section {
+                title: "Companion plugins",
+                icon: '\u{E7C3}',
+                blurb: "horseACT runs here as a plugin, straight from its own releases. The built-in exporters stay as a fallback and stand down while it is active.",
+                controls: vec![
+                    Ctrl::Custom(Custom::HorseAct),
+                    Ctrl::Toggle { id: "rex", label: "Legacy race export (built-in)", get: crate::settings::race_export, set: crate::settings::set_race_export },
+                    Ctrl::Toggle { id: "vex", label: "Legacy veterans export (built-in)", get: crate::settings::umas_export, set: crate::settings::set_umas_export },
+                    Ctrl::Toggle { id: "cbr", label: "Companion feed (CarrotBlender)", get: crate::friendlyplugins::bridge_enabled, set: crate::friendlyplugins::set_bridge_enabled },
+                    Ctrl::Custom(Custom::UmaExtract),
+                ],
+            },
+            Section {
+                title: "Local plugins",
+                icon: '\u{E713}',
+                blurb: "Settings for standalone plugins in trackside_plugins\\. Drop a <name>.menu.cfg schema next to a plugin DLL to expose its settings here.",
+                controls: vec![Ctrl::Custom(Custom::LocalPlugins)],
+            },
+        ],
     });
 
     // ── 6) ABOUT ─────────────────────────────────────────────────────────────

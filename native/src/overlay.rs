@@ -1922,6 +1922,9 @@ impl HeavenOverlay {
                                         Ctrl::Custom(Custom::HorseAct) => {
                                             draw_horseact(ui, cw);
                                         }
+                                        Ctrl::Custom(Custom::LocalPlugins) => {
+                                            draw_local_plugins(ui, cw);
+                                        }
                                         Ctrl::Custom(Custom::RaceSummary) => {
                                             draw_race_summary_panel(ui, cw);
                                         }
@@ -2272,6 +2275,10 @@ impl HeavenOverlay {
                                     Ctrl::Custom(Custom::HorseAct) => {
                                         let w = ui.content_region_avail()[0].max(180.0);
                                         draw_horseact(ui, w);
+                                    }
+                                    Ctrl::Custom(Custom::LocalPlugins) => {
+                                        let w = ui.content_region_avail()[0].max(180.0);
+                                        draw_local_plugins(ui, w);
                                     }
                                     Ctrl::Custom(Custom::RaceSummary) => {
                                         let w = ui.content_region_avail()[0].max(180.0);
@@ -4167,6 +4174,122 @@ fn career_log_panel(ui: &Ui) {
         ui.text_colored(DIM, "Off \u{2014} careers are not being saved.");
     }
     ui.text_colored(DIM, "Folder: trackside-careers (next to the game .exe)");
+}
+
+fn draw_local_plugins(ui: &Ui, w: f32) {
+    use crate::local_plugins::{self as lp, ControlSpec, ResetAction};
+    ui.dummy([0.0, 4.0]);
+
+    let schemas = lp::schemas();
+    if schemas.is_empty() {
+        ui.text_colored(DIM, "No *.menu.cfg schemas found in trackside_plugins\\.");
+        return;
+    }
+
+    for (s_idx, schema) in schemas.iter().enumerate() {
+        if s_idx > 0 {
+            ui.dummy([0.0, 12.0]);
+        }
+        {
+            let _t = opt_semibold(ui, false);
+            ui.text_colored(DIM, schema.title.to_ascii_uppercase());
+        }
+        ui.same_line_with_spacing(0.0, 8.0);
+        ui.text_colored(DIM, format!("written to {}", schema.config));
+        ui.dummy([0.0, 2.0]);
+        rule(ui, w);
+        ui.dummy([0.0, 4.0]);
+
+        if !lp::is_dll_installed(&schema.dll) {
+            ui.text_colored(
+                DIM,
+                format!("{} not installed in trackside_plugins\\", schema.dll),
+            );
+            continue;
+        }
+
+        let mut entries = lp::load_cfg(&schema.config);
+        let mut changed = false;
+
+        for (c_idx, ctrl) in schema.controls.iter().enumerate() {
+            if c_idx > 0 {
+                ui.dummy([0.0, 6.0]);
+            }
+            match ctrl {
+                ControlSpec::Toggle {
+                    key,
+                    label,
+                    default,
+                    help,
+                } => {
+                    let cur = lp::kv_get_bool(&entries, key, *default);
+                    let id = format!("##lp_{}_{}", schema.id, key);
+                    if toggle_row_help(ui, &id, label, cur, w, help.as_deref()) {
+                        lp::kv_set(&mut entries, key, if !cur { "true" } else { "false" });
+                        changed = true;
+                    }
+                }
+                ControlSpec::Choice {
+                    key,
+                    label,
+                    default,
+                    options,
+                    help,
+                } => {
+                    let cur = lp::kv_get(&entries, key)
+                        .map(|s| s.to_string())
+                        .unwrap_or_else(|| default.clone());
+                    let fh = ui.frame_height();
+                    label_beside(ui, TEXT, label, fh);
+                    if let Some(h) = help.as_deref() {
+                        ui.same_line();
+                        help_icon(ui, h);
+                    }
+                    ui.same_line_with_spacing(0.0, 12.0);
+                    for (o_idx, opt) in options.iter().enumerate() {
+                        if o_idx > 0 {
+                            ui.same_line_with_spacing(0.0, 6.0);
+                        }
+                        let id = format!("##lp_{}_{}_{}", schema.id, key, o_idx);
+                        if cur.eq_ignore_ascii_case(opt) {
+                            let _ = btn_primary_sized(ui, &id, opt, fh);
+                        } else if btn(ui, &id, opt) {
+                            lp::kv_set(&mut entries, key, opt);
+                            changed = true;
+                        }
+                    }
+                }
+                ControlSpec::Info {
+                    label,
+                    keys,
+                    unset_text,
+                } => {
+                    let summary = lp::kv_summarize(&entries, keys, unset_text);
+                    ui.text_colored(DIM, format!("{label}: {summary}"));
+                }
+                ControlSpec::Reset {
+                    label,
+                    keys,
+                    action,
+                } => {
+                    let id = format!("##lp_{}_rst_{}", schema.id, c_idx);
+                    if btn(ui, &id, label) {
+                        for k in keys {
+                            match action {
+                                ResetAction::Remove => lp::kv_remove(&mut entries, k),
+                                ResetAction::Set(val) => lp::kv_set(&mut entries, k, val),
+                            }
+                        }
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        if changed {
+            lp::save_cfg(&schema.config, &schema.title, entries);
+        }
+    }
 }
 
 /// horseACT plugin card: whether it is running, what is installed, what is current upstream, and

@@ -47,6 +47,7 @@ mod htt;
 mod htt_il2cpp;
 mod hunter;
 mod ipc;
+mod local_plugins;
 mod menu_model;
 mod names;
 // Shared msgpack (rmpv) tree-walk helpers for the response-hook consumers.
