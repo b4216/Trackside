@@ -74,14 +74,31 @@ const REPO: &str = if IS_PRIVATE_CHANNEL { PRIVATE_REPO } else { PUBLIC_REPO };
 /// The private channel FAILS CLOSED: without both a token and a sentinel it disables itself rather
 /// than falling back to the public repo, because that fallback is precisely how a private install
 /// would get clobbered.
-fn update_block() -> Option<&'static str> {
+fn update_block_for(dev_mode: bool) -> Option<&'static str> {
     if IS_DEV_BUILD {
         return Some("Self-update disabled (dev build)");
+    }
+    if dev_mode {
+        return Some("Self-update disabled (dev mode)");
     }
     if IS_PRIVATE_CHANNEL && (UPDATE_TOKEN.is_none() || UPDATE_SENTINEL.is_none()) {
         return Some("Self-update disabled (private build, no channel credentials)");
     }
     None
+}
+
+fn update_block() -> Option<&'static str> {
+    update_block_for(crate::settings::dev_mode())
+}
+
+/// Called when the user toggles the runtime Dev Mode switch in the Updates panel.
+pub fn on_dev_mode_changed(on: bool) {
+    if on {
+        clear_pending();
+        set_status("Self-update disabled (dev mode)");
+    } else if status() == "Self-update disabled (dev mode)" {
+        set_status("");
+    }
 }
 
 /// Releases-API GET — authenticated on the private channel, plain on the public one.
@@ -640,19 +657,18 @@ pub(crate) fn draw_dialog(ui: &hudhook::imgui::Ui) {
     use std::sync::atomic::{AtomicBool, Ordering};
     static REMEMBER: AtomicBool = AtomicBool::new(false);
 
-    // Muted, opaque, easy-on-the-eyes palette (darker + more solid than the menu; no bright white).
-    // Teal-on-graphite, matching the menu rebrand.
-    const DLG_BG: [f32; 4] = [0.045, 0.058, 0.060, 0.99]; // solid dark graphite, near-opaque
-    const DLG_CHILD: [f32; 4] = [0.030, 0.040, 0.042, 1.0]; // changelog block, a touch darker
-    const DLG_BORDER: [f32; 4] = [0.30, 0.60, 0.58, 0.26];
-    const DLG_TITLE: [f32; 4] = [0.44, 0.86, 0.80, 1.0]; // teal (the dialog's headline accent)
-    const DLG_SUB: [f32; 4] = [0.44, 0.52, 0.52, 1.0]; // muted cool grey
-    const DLG_BODY: [f32; 4] = [0.72, 0.80, 0.79, 1.0]; // changelog bullets — readable, still soft
-    const DLG_VER: [f32; 4] = [0.36, 0.82, 0.76, 1.0]; // version tag headers
-    const DLG_SECTION: [f32; 4] = [0.46, 0.62, 0.61, 1.0]; // section headers (New / Fixes)
-    const DLG_BTN: [f32; 4] = [0.11, 0.16, 0.16, 1.0];
-    const DLG_BTN_HI: [f32; 4] = [0.16, 0.23, 0.23, 1.0];
-    const DLG_BTN_ACT: [f32; 4] = [0.20, 0.30, 0.30, 1.0];
+    // Neutral graphite dialog matching the menu shell; accent follows the active silk theme.
+    const DLG_BG: [f32; 4] = [0.066, 0.076, 0.078, 0.985];
+    const DLG_CHILD: [f32; 4] = [0.044, 0.052, 0.053, 1.0];
+    const DLG_BORDER: [f32; 4] = [1.0, 1.0, 1.0, 0.10];
+    let dlg_title = crate::theme::accent();
+    const DLG_SUB: [f32; 4] = [0.55, 0.60, 0.60, 1.0];
+    const DLG_BODY: [f32; 4] = [0.84, 0.88, 0.88, 1.0];
+    let dlg_ver = crate::theme::accent();
+    const DLG_SECTION: [f32; 4] = [0.68, 0.74, 0.74, 1.0];
+    const DLG_BTN: [f32; 4] = [0.150, 0.178, 0.180, 1.0];
+    const DLG_BTN_HI: [f32; 4] = [0.200, 0.238, 0.240, 1.0];
+    const DLG_BTN_ACT: [f32; 4] = [0.240, 0.280, 0.282, 1.0];
 
     // Keep the style tokens alive for the whole window scope (tuple = dropped together at fn end).
     let _sc = (
@@ -663,15 +679,15 @@ pub(crate) fn draw_dialog(ui: &hudhook::imgui::Ui) {
         ui.push_style_color(StyleColor::ButtonHovered, DLG_BTN_HI),
         ui.push_style_color(StyleColor::ButtonActive, DLG_BTN_ACT),
         ui.push_style_color(StyleColor::Text, DLG_BODY),
-        ui.push_style_color(StyleColor::CheckMark, DLG_TITLE),
+        ui.push_style_color(StyleColor::CheckMark, dlg_title),
         ui.push_style_color(StyleColor::FrameBg, DLG_CHILD),
         ui.push_style_color(StyleColor::FrameBgHovered, DLG_BTN),
     );
     let _sv = (
-        ui.push_style_var(StyleVar::WindowRounding(11.0)),
+        ui.push_style_var(StyleVar::WindowRounding(12.0)),
         ui.push_style_var(StyleVar::ChildRounding(8.0)),
-        ui.push_style_var(StyleVar::FrameRounding(7.0)),
-        ui.push_style_var(StyleVar::WindowPadding([16.0, 14.0])),
+        ui.push_style_var(StyleVar::FrameRounding(6.0)),
+        ui.push_style_var(StyleVar::WindowPadding([16.0, 16.0])),
     );
 
     let [dw, dh] = ui.io().display_size;
@@ -693,7 +709,7 @@ pub(crate) fn draw_dialog(ui: &hudhook::imgui::Ui) {
             } else {
                 format!("{} available", p.target)
             };
-            ui.text_colored(DLG_TITLE, title);
+            ui.text_colored(dlg_title, title);
             let sub = if p.same_version {
                 "What changed since your version".to_string()
             } else if p.count > 1 {
@@ -702,13 +718,13 @@ pub(crate) fn draw_dialog(ui: &hudhook::imgui::Ui) {
                 "New version".to_string()
             };
             ui.text_colored(DLG_SUB, sub);
-            ui.dummy([0.0, 6.0]);
+            ui.dummy([0.0, 8.0]);
 
             // Negative height = fill down to ~92px from the bottom (leaving room for the footer), so
             // the changelog grows/shrinks when the user resizes the window.
             ui.child_window("##hv_changelog").size([0.0, -92.0]).build(|| {
                 // Colour by line type so a long combined changelog stays scannable: version tags
-                // (lavender + spacing), section headers (New / Fixes), bullets (readable body).
+                // (accent + spacing), section headers (New / Fixes), bullets (readable body).
                 for line in p.changelog.lines() {
                     let t = line.trim_start();
                     if t.is_empty() {
@@ -717,8 +733,8 @@ pub(crate) fn draw_dialog(ui: &hudhook::imgui::Ui) {
                     let is_tag =
                         t.starts_with('v') && t.as_bytes().get(1).is_some_and(|b| b.is_ascii_digit());
                     if is_tag {
-                        ui.dummy([0.0, 5.0]);
-                        let _c = ui.push_style_color(StyleColor::Text, DLG_VER);
+                        ui.dummy([0.0, 4.0]);
+                        let _c = ui.push_style_color(StyleColor::Text, dlg_ver);
                         ui.text(t);
                     } else if let Some(bullet) = t.strip_prefix('-') {
                         let _c = ui.push_style_color(StyleColor::Text, DLG_BODY);
@@ -783,4 +799,19 @@ pub(crate) fn draw_dialog(ui: &hudhook::imgui::Ui) {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn update_block_for_respects_runtime_dev_mode() {
+        if IS_DEV_BUILD {
+            assert_eq!(update_block_for(false), Some("Self-update disabled (dev build)"));
+            assert_eq!(update_block_for(true), Some("Self-update disabled (dev build)"));
+        } else {
+            assert_eq!(update_block_for(true), Some("Self-update disabled (dev mode)"));
+        }
+    }
 }

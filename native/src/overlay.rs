@@ -22,16 +22,22 @@ use crate::ipc;
 // ── Accent family — resolved through the active silk theme (see theme.rs) ──
 // These are functions (not consts) so switching a theme recolours the whole UI at once.
 // The neutral graphite base below stays fixed for readability across all themes.
+// Fixed neutral hairlines (quiet borders on dark graphite surfaces).
+const HAIRLINE: [f32; 4] = [1.0, 1.0, 1.0, 0.08];
+const HAIRLINE_HI: [f32; 4] = [1.0, 1.0, 1.0, 0.16];
+
 pub(crate) fn accent() -> [f32; 4] { crate::theme::accent() }
 pub(crate) fn accent_hi() -> [f32; 4] { crate::theme::accent_hi() }
-fn border() -> [f32; 4] { crate::theme::accent_a(0.30) }
+fn border() -> [f32; 4] { [1.0, 1.0, 1.0, 0.10] }
 fn amber_soft() -> [f32; 4] { crate::theme::accent_a(0.18) } // accent soft (name kept for reuse)
 fn amber_med() -> [f32; 4] { crate::theme::accent_a(0.34) }
-fn card_border() -> [f32; 4] { crate::theme::accent_a(0.20) } // subtle card outline
-fn badge_bg() -> [f32; 4] { crate::theme::accent_a(0.16) } // rounded square behind a section icon
-fn sel_bg() -> [f32; 4] { crate::theme::accent_a(0.30) } // selected sidebar pill
-fn grad_l() -> [f32; 4] { crate::theme::grad_l() } // slider fill left (theme primary)
-fn grad_r() -> [f32; 4] { crate::theme::grad_r() } // slider fill right (theme secondary)
+fn card_border() -> [f32; 4] { HAIRLINE } // quiet neutral card outline
+fn badge_bg() -> [f32; 4] { [1.0, 1.0, 1.0, 0.06] } // rounded square behind a section icon
+fn sel_bg() -> [f32; 4] { [1.0, 1.0, 1.0, 0.07] } // selected sidebar row
+#[allow(dead_code)]
+fn grad_l() -> [f32; 4] { crate::theme::grad_l() } // kept for compatibility
+#[allow(dead_code)]
+fn grad_r() -> [f32; 4] { crate::theme::grad_r() } // kept for compatibility
 
 // Fixed content palette — pub(crate) so feature panels moved out of overlay can theme with it.
 pub(crate) const PINK: [f32; 4] = [0.86, 0.52, 0.70, 1.0]; // muted rose — race FIGHT/SPURT tags only
@@ -1170,15 +1176,15 @@ impl HeavenOverlay {
         let _c23 = ui.push_style_color(StyleColor::ResizeGripHovered, amber_med());
         let _c24 = ui.push_style_color(StyleColor::ResizeGripActive, accent());
 
-        let _v0 = ui.push_style_var(StyleVar::WindowRounding(10.0));
+        let _v0 = ui.push_style_var(StyleVar::WindowRounding(12.0));
         let _v1 = ui.push_style_var(StyleVar::ChildRounding(8.0));
         let _v2 = ui.push_style_var(StyleVar::FrameRounding(6.0));
         let _v3 = ui.push_style_var(StyleVar::GrabRounding(6.0));
         let _v4 = ui.push_style_var(StyleVar::WindowBorderSize(1.0));
-        let _v5 = ui.push_style_var(StyleVar::WindowPadding([12.0, 11.0]));
-        let _v6 = ui.push_style_var(StyleVar::FramePadding([9.0, 5.0]));
-        let _v7 = ui.push_style_var(StyleVar::ItemSpacing([8.0, 7.0]));
-        let _v8 = ui.push_style_var(StyleVar::ScrollbarRounding(6.0));
+        let _v5 = ui.push_style_var(StyleVar::WindowPadding([12.0, 12.0]));
+        let _v6 = ui.push_style_var(StyleVar::FramePadding([8.0, 4.0]));
+        let _v7 = ui.push_style_var(StyleVar::ItemSpacing([8.0, 8.0]));
+        let _v8 = ui.push_style_var(StyleVar::ScrollbarRounding(4.0));
         let _v9 = ui.push_style_var(StyleVar::WindowTitleAlign([0.0, 0.5]));
 
         // ── rail layout: anchor windows to the chosen edge ──
@@ -1306,8 +1312,8 @@ impl HeavenOverlay {
                 let s = (wsz[0] / MENU_W).clamp(0.85, 2.5);
                 ui.set_window_font_scale(s);
                 let sbw = SIDEBAR_W * s; // scaled sidebar width (all sidebar layout keys off this)
-                let _sp_is = ui.push_style_var(StyleVar::ItemSpacing([8.0 * s, 7.0 * s]));
-                let _sp_fp = ui.push_style_var(StyleVar::FramePadding([9.0 * s, 5.0 * s]));
+                let _sp_is = ui.push_style_var(StyleVar::ItemSpacing([8.0 * s, 8.0 * s]));
+                let _sp_fp = ui.push_style_var(StyleVar::FramePadding([8.0 * s, 4.0 * s]));
                 let pmax = [p0[0] + wsz[0], p0[1] + wsz[1]];
                 let _ = pmax;
                 // Background image removed for now — plain PANEL_BG window. The tileable
@@ -1317,7 +1323,7 @@ impl HeavenOverlay {
                 ui.get_window_draw_list()
                     .add_rect(p0, [p0[0] + sbw, p0[1] + wsz[1]], SIDEBAR_BG)
                     .filled(true)
-                    .rounding(10.0)
+                    .rounding(12.0)
                     .round_top_right(false)
                     .round_bot_right(false)
                     .build();
@@ -1377,27 +1383,35 @@ impl HeavenOverlay {
                     let tab_h = nav_pitch - 6.0 * s;
                     let bh = (21.0 * s + 2.0 * s).min((tab_h - 4.0 * s) * 0.5); // plate half-size
                     let icon_k = bh / (23.0 * s); // glyph shrinks with the plate
-                    // Animated active background + a soft accent bar that slide toward the
+                    // Animated active background + solid 3px accent bar that slide toward the
                     // selected row (~160 ms). Drawn BEFORE the rows so content sits on top.
                     let active_y = anim_step("nav_bar_y", nav_y0 + (*tab as f32) * nav_pitch, 12.0);
                     {
                         let dl = ui.get_window_draw_list();
                         dl.add_rect(
-                            [p0[0] + 8.0 * s, p0[1] + active_y + 3.0 * s],
-                            [p0[0] + sbw - 8.0 * s, p0[1] + active_y + nav_pitch - 3.0 * s],
+                            [p0[0] + 8.0 * s, p0[1] + active_y + 4.0 * s],
+                            [p0[0] + sbw - 8.0 * s, p0[1] + active_y + nav_pitch - 4.0 * s],
                             sel_bg(),
                         )
                         .filled(true)
-                        .rounding(10.0 * s)
+                        .rounding(8.0 * s)
                         .build();
-                        dl.add_rect_filled_multicolor(
-                            [p0[0] + 4.0 * s, p0[1] + active_y + nav_half - 14.0 * s],
-                            [p0[0] + 8.5 * s, p0[1] + active_y + nav_half + 14.0 * s],
-                            accent_hi(),
-                            accent_hi(),
+                        dl.add_rect(
+                            [p0[0] + 8.0 * s, p0[1] + active_y + 4.0 * s],
+                            [p0[0] + sbw - 8.0 * s, p0[1] + active_y + nav_pitch - 4.0 * s],
+                            HAIRLINE,
+                        )
+                        .rounding(8.0 * s)
+                        .thickness(1.0)
+                        .build();
+                        dl.add_rect(
+                            [p0[0] + 4.0 * s, p0[1] + active_y + nav_half - 12.0 * s],
+                            [p0[0] + 7.0 * s, p0[1] + active_y + nav_half + 12.0 * s],
                             accent(),
-                            accent(),
-                        );
+                        )
+                        .filled(true)
+                        .rounding(1.5 * s)
+                        .build();
                     }
                     for (i, name) in tabs.iter().enumerate() {
                         let cy = ui.cursor_pos()[1];
@@ -1419,31 +1433,28 @@ impl HeavenOverlay {
                         if hv > 0.001 && !sel {
                             ui.get_window_draw_list()
                                 .add_rect(
-                                    [p0[0] + 8.0 * s, p0[1] + cy + 3.0 * s],
-                                    [p0[0] + sbw - 8.0 * s, p0[1] + cy + nav_pitch - 3.0 * s],
-                                    crate::theme::accent_a(0.10 * hv),
+                                    [p0[0] + 8.0 * s, p0[1] + cy + 4.0 * s],
+                                    [p0[0] + sbw - 8.0 * s, p0[1] + cy + nav_pitch - 4.0 * s],
+                                    [1.0, 1.0, 1.0, 0.04 * hv],
                                 )
                                 .filled(true)
-                                .rounding(9.0 * s)
+                                .rounding(8.0 * s)
                                 .build();
                         }
-                        // States: NORMAL · HOVER (+brightness) · ACTIVE (accent). Label eases
-                        // dim → accent on hover. Flat: a solid badge plate, no glow halo.
-                        let nav_dim = [0.66, 0.72, 0.72, 1.0];
-                        let col = if sel { TEXT } else { lerp_col(nav_dim, accent_hi(), hv) };
+                        // States: normal, hover, active. Quiet neutral shift; accent stays on active mark.
+                        let nav_dim = [0.66, 0.70, 0.70, 1.0];
+                        let col = if sel { TEXT } else { lerp_col(nav_dim, TEXT, hv) };
                         let icc = [p0[0] + 35.0 * s, p0[1] + cy + nav_half]; // icon centre
-                        // Clean monochrome glyph icons (Segoe MDL2) on a flat teal badge plate —
-                        // bright teal when selected (dark glyph on top), faint otherwise. No glow.
                         {
                             let dl = ui.get_window_draw_list();
                             let badge = if sel {
-                                crate::theme::accent_a(0.92)
+                                accent()
                             } else {
-                                crate::theme::accent_a(0.08 + 0.08 * hv)
+                                [1.0, 1.0, 1.0, 0.05 + 0.04 * hv]
                             };
                             dl.add_rect([icc[0] - bh, icc[1] - bh], [icc[0] + bh, icc[1] + bh], badge)
                                 .filled(true)
-                                .rounding(11.0 * s)
+                                .rounding(8.0 * s)
                                 .build();
                         }
                         if let Some(f) = icon_font {
@@ -1456,7 +1467,7 @@ impl HeavenOverlay {
                             let gcol = if sel {
                                 crate::theme::on_accent() // dark, reads on the bright accent plate
                             } else {
-                                lerp_col([0.62, 0.72, 0.72, 1.0], accent_hi(), hv)
+                                lerp_col(DIM, TEXT, hv)
                             };
                             ui.get_window_draw_list()
                                 .add_text([icc[0] - gs[0] * 0.5, icc[1] - gs[1] * 0.5], gcol, glyph);
@@ -1478,8 +1489,8 @@ impl HeavenOverlay {
                     let ft = concat!("v", env!("CARGO_PKG_VERSION"), "   \u{00b7}   TheCing");
                     let [fw, fh] = ui.calc_text_size(ft);
                     ui.get_window_draw_list().add_text(
-                        [p0[0] + (sbw - fw) * 0.5, p0[1] + wsz[1] - fh - 2.0 * s],
-                        [0.50, 0.44, 0.62, 0.85],
+                        [p0[0] + (sbw - fw) * 0.5, p0[1] + wsz[1] - fh - 4.0 * s],
+                        DIM,
                         ft,
                     );
                 }
@@ -1488,7 +1499,7 @@ impl HeavenOverlay {
                 {
                     let lx = p0[0] + sbw;
                     let dl = ui.get_window_draw_list();
-                    dl.add_line([lx, p0[1] + 16.0 * s], [lx, p0[1] + wsz[1] - 16.0 * s], crate::theme::accent_a(0.22))
+                    dl.add_line([lx, p0[1] + 16.0 * s], [lx, p0[1] + wsz[1] - 16.0 * s], HAIRLINE)
                         .thickness(1.0)
                         .build();
                 }
@@ -1498,30 +1509,27 @@ impl HeavenOverlay {
                 // ── content column ──
                 let content_w = wsz[0] - sbw - 24.0 * s;
 
-                // Header: a flat strip (matte fill + thin teal border) with the wordmark on the
-                // left and live FPS / speed / skip metrics on the right (numbers in Orbitron).
+                // Header: flat graphite strip with quiet neutral hairline and live metric chips.
                 {
                     let sp = ui.cursor_screen_pos();
-                    // All header lengths are multiples of `s`, like the text drawn in them.
-                    let bh = 34.0 * s;
+                    let bh = 36.0 * s;
                     let mx = [sp[0] + content_w, sp[1] + bh];
                     {
                         let dl = ui.get_window_draw_list();
-                        dl.add_rect(sp, mx, [0.100, 0.116, 0.118, 0.94]).filled(true).rounding(9.0 * s).build();
-                        dl.add_rect(sp, mx, crate::theme::accent_a(0.28)).rounding(9.0 * s).thickness(1.2).build();
-                        dl.add_circle([sp[0] + 17.0 * s, sp[1] + bh * 0.5], 4.0 * s, GOOD).filled(true).build();
+                        dl.add_rect(sp, mx, [0.100, 0.114, 0.116, 0.96]).filled(true).rounding(8.0 * s).build();
+                        dl.add_rect(sp, mx, HAIRLINE).rounding(8.0 * s).thickness(1.0).build();
+                        dl.add_circle([sp[0] + 16.0 * s, sp[1] + bh * 0.5], 4.0 * s, GOOD).filled(true).build();
                     }
-                    // Wordmark (Cinzel) + version.
                     let tf = TITLE_FONT.with(|c| c.get());
-                    let hx = sp[0] + 30.0 * s;
+                    let hx = sp[0] + 28.0 * s;
                     let hy = sp[1] + bh * 0.5 - 9.0 * s;
                     let hw = if let Some(f) = tf {
                         let _t = ui.push_font(f);
-                        ui.get_window_draw_list().add_text([hx, hy], TEXT, "TRACKSIDE");
-                        ui.calc_text_size("TRACKSIDE")[0]
+                        ui.get_window_draw_list().add_text([hx, hy], TEXT, "Trackside");
+                        ui.calc_text_size("Trackside")[0]
                     } else {
-                        ui.get_window_draw_list().add_text([hx, hy], TEXT, "TRACKSIDE");
-                        ui.calc_text_size("TRACKSIDE")[0]
+                        ui.get_window_draw_list().add_text([hx, hy], TEXT, "Trackside");
+                        ui.calc_text_size("Trackside")[0]
                     };
                     ui.get_window_draw_list().add_text(
                         [hx + hw + 8.0 * s, sp[1] + bh * 0.5 - 7.0 * s],
@@ -1531,9 +1539,7 @@ impl HeavenOverlay {
                     // Right edge of the wordmark+version — chips that would cross it are dropped
                     // (narrow window / large UI scale) so they never overlap the title.
                     let ver_w = ui.calc_text_size(concat!("v", env!("CARGO_PKG_VERSION")))[0];
-                    let word_right = hx + hw + 8.0 * s + ver_w + 10.0 * s;
-                    // Right-aligned metric chips: dark crystal pills with a subtle border, an
-                    // Inter label + Orbitron value, and a faint glow when the value is "active".
+                    let word_right = hx + hw + 8.0 * s + ver_w + 12.0 * s;
                     let skip_on = crate::skip::is_event_enabled()
                         || crate::skip::is_train_enabled()
                         || crate::skip::is_race_result_enabled();
@@ -1541,10 +1547,10 @@ impl HeavenOverlay {
                     // (label, value, active)
                     let chips: [(&str, String, bool); 3] = [
                         ("FPS", format!("{fps_now}"), false),
-                        ("SPEED", format!("{:.1}x", *ui_tempo_val), (*ui_tempo_val - 1.0).abs() >= 0.05),
-                        ("SKIP", (if skip_on { "ON" } else { "OFF" }).to_string(), skip_on),
+                        ("Speed", format!("{:.1}x", *ui_tempo_val), (*ui_tempo_val - 1.0).abs() >= 0.05),
+                        ("Skip", (if skip_on { "On" } else { "Off" }).to_string(), skip_on),
                     ];
-                    let (cpad, lbl_gap, gap, chip_h) = (9.0 * s, 6.0 * s, 7.0 * s, 22.0 * s);
+                    let (cpad, lbl_gap, gap, chip_h) = (8.0 * s, 6.0 * s, 8.0 * s, 24.0 * s);
                     let chip_y = sp[1] + (bh - chip_h) * 0.5;
                     let val_w = |s: &str| -> f32 {
                         if let Some(f) = vf {
@@ -1554,7 +1560,7 @@ impl HeavenOverlay {
                         ui.calc_text_size(s)[0]
                     };
                     let dl = ui.get_window_draw_list();
-                    let mut rx = mx[0] - 12.0 * s;
+                    let mut rx = mx[0] - 8.0 * s;
                     for (lbl, vv, act) in chips.iter().rev() {
                         let lw = ui.calc_text_size(lbl)[0];
                         let vw = val_w(vv);
@@ -1565,26 +1571,16 @@ impl HeavenOverlay {
                         if cx0 < word_right {
                             break;
                         }
-                        if *act {
-                            dl.add_rect(
-                                [cx0 - 2.0 * s, chip_y - 2.0 * s],
-                                [cx1 + 2.0 * s, chip_y + chip_h + 2.0 * s],
-                                [0.45, 0.85, 0.62, 0.12],
-                            )
+                        dl.add_rect([cx0, chip_y], [cx1, chip_y + chip_h], [0.135, 0.150, 0.152, 0.90])
                             .filled(true)
-                            .rounding(8.0 * s)
-                            .build();
-                        }
-                        dl.add_rect([cx0, chip_y], [cx1, chip_y + chip_h], [0.11, 0.105, 0.150, 0.62])
-                            .filled(true)
-                            .rounding(7.0 * s)
+                            .rounding(6.0 * s)
                             .build();
                         dl.add_rect(
                             [cx0, chip_y],
                             [cx1, chip_y + chip_h],
-                            [0.60, 0.56, 0.82, if *act { 0.40 } else { 0.20 }],
+                            [1.0, 1.0, 1.0, if *act { 0.16 } else { 0.08 }],
                         )
-                        .rounding(7.0 * s)
+                        .rounding(6.0 * s)
                         .thickness(1.0)
                         .build();
                         let ly = chip_y + chip_h * 0.5 - 7.0 * s;
@@ -1813,11 +1809,25 @@ impl HeavenOverlay {
                                             ui.text_colored(DIM, "Status:");
                                             ui.same_line();
                                             if ust.is_empty() {
-                                                ui.text_colored(DIM, "press Check for updates");
+                                                ui.text_colored(DIM, "Press Check for updates");
                                             } else {
                                                 ui.text_colored(GOOD, &ust);
                                             }
-                                            ui.dummy([0.0, 10.0 * zk(ui)]);
+                                            ui.dummy([0.0, 8.0 * zk(ui)]);
+                                            let dev = crate::settings::dev_mode();
+                                            if toggle_row_help(
+                                                ui,
+                                                "##devmode",
+                                                "Dev mode",
+                                                dev,
+                                                cw,
+                                                Some("Ignore automatic and manual update checks"),
+                                            ) {
+                                                let next = !dev;
+                                                crate::settings::set_dev_mode(next);
+                                                crate::selfupdate::on_dev_mode_changed(next);
+                                            }
+                                            ui.dummy([0.0, 8.0 * zk(ui)]);
                                             // Manual check ignores the "don't ask again" skip (force = true).
                                             if btn_primary_sized(ui, "##chk", "Check for updates", 32.0 * zk(ui)) {
                                                 crate::selfupdate::check(true);
@@ -1826,9 +1836,9 @@ impl HeavenOverlay {
                                             if btn(ui, "##rel", "Releases") {
                                                 open_url(crate::update::RELEASES_URL);
                                             }
-                                            ui.dummy([0.0, 10.0 * zk(ui)]);
+                                            ui.dummy([0.0, 12.0 * zk(ui)]);
                                             rule(ui, cw);
-                                            ui.dummy([0.0, 6.0 * zk(ui)]);
+                                            ui.dummy([0.0, 8.0 * zk(ui)]);
                                             version_switch_ui(ui, cw);
                                         }
                                         Ctrl::Custom(Custom::AboutLayout) => {
@@ -1918,12 +1928,6 @@ impl HeavenOverlay {
                                         Ctrl::Custom(Custom::ScreenProbe) => {
                                             draw_screen_probe(ui);
                                         }
-                                        Ctrl::Custom(Custom::ResetRun) => {
-                                            reset_run_panel(ui);
-                                        }
-                                        Ctrl::Custom(Custom::ScreenProbe) => {
-                                            draw_screen_probe(ui);
-                                        }
                                         Ctrl::Custom(Custom::CareerLog) => {
                                             career_log_panel(ui);
                                         }
@@ -1966,7 +1970,7 @@ impl HeavenOverlay {
                             .add_rect(
                                 page_top,
                                 [p0[0] + wsz[0] - 8.0, p0[1] + wsz[1] - 8.0],
-                                [0.05, 0.03, 0.10, (1.0 - fade) * 0.9],
+                                [PANEL_BG[0], PANEL_BG[1], PANEL_BG[2], (1.0 - fade) * 0.9],
                             )
                             .filled(true)
                             .build();
@@ -2035,8 +2039,8 @@ impl HeavenOverlay {
                 // the widget spacing/padding together, so the whole menu zooms with the window.
                 let s = (ui.window_size()[0] / 400.0).clamp(0.85, 2.5);
                 ui.set_window_font_scale(s);
-                let _sp_is = ui.push_style_var(StyleVar::ItemSpacing([8.0 * s, 7.0 * s]));
-                let _sp_fp = ui.push_style_var(StyleVar::FramePadding([9.0 * s, 5.0 * s]));
+                let _sp_is = ui.push_style_var(StyleVar::ItemSpacing([8.0 * s, 8.0 * s]));
+                let _sp_fp = ui.push_style_var(StyleVar::FramePadding([8.0 * s, 4.0 * s]));
                 #[cfg(feature = "banner")]
                 let _ = self_banner_tex;
 
@@ -2384,7 +2388,7 @@ fn draw_first_launch_hint(ui: &Ui) {
         .filled(true)
         .rounding(8.0)
         .build();
-    dl.add_rect([x, y], [x + w, y + h], crate::theme::accent_a(0.5))
+    dl.add_rect([x, y], [x + w, y + h], [1.0, 1.0, 1.0, 0.12])
         .rounding(8.0)
         .thickness(1.0)
         .build();
@@ -2421,52 +2425,40 @@ fn draw_hunter_alert(ui: &Ui) {
     }
     // fade in (0.35 s) then out (last 1.5 s)
     let fade = (el / 0.35).min(1.0).min(((TOTAL - el) / 1.5).clamp(0.0, 1.0));
-    let pulse = 0.5 + 0.5 * (ui.time() as f32 * 4.2).sin(); // 0..1 heartbeat
     let name = crate::hunter::found_name();
 
     let [dw, _dh] = ui.io().display_size;
-    let (w, h) = (420.0_f32, 88.0_f32);
+    let (w, h) = (400.0_f32, 88.0_f32);
     let x = ((dw - w) * 0.5).max(0.0);
     let y = 52.0_f32;
 
-    // glow + panel + pulsing border
+    // Quiet graphite panel with a clean status border (no pulsing glow).
     {
         let dl = ui.get_background_draw_list();
-        for k in 0..4 {
-            let e = 3.0 + k as f32 * 4.5;
-            let a = (0.11 - k as f32 * 0.022) * fade * (0.55 + 0.45 * pulse);
-            dl.add_rect([x - e, y - e], [x + w + e, y + h + e], [0.32, 0.95, 0.55, a.max(0.0)])
-                .filled(true)
-                .rounding(16.0)
-                .build();
-        }
-        dl.add_rect([x, y], [x + w, y + h], [0.04, 0.10, 0.07, 0.97 * fade])
+        dl.add_rect([x, y], [x + w, y + h], [PANEL_BG[0], PANEL_BG[1], PANEL_BG[2], 0.97 * fade])
             .filled(true)
-            .rounding(14.0)
+            .rounding(12.0)
             .build();
-        dl.add_rect([x, y], [x + w, y + h], [0.45, 0.96, 0.62, (0.45 + 0.55 * pulse) * fade])
-            .rounding(14.0)
-            .thickness(2.2)
+        dl.add_rect([x, y], [x + w, y + h], [GOOD[0], GOOD[1], GOOD[2], 0.65 * fade])
+            .rounding(12.0)
+            .thickness(1.5)
             .build();
     }
-    // bell icon (icon font)
     if let Some(f) = ICON_FONT.with(|c| c.get()) {
         let _t = ui.push_font(f);
         ui.get_background_draw_list()
-            .add_text([x + 22.0, y + 30.0], [0.55, 1.0, 0.7, fade], "\u{E7E7}"); // Ringer
+            .add_text([x + 20.0, y + 32.0], [GOOD[0], GOOD[1], GOOD[2], fade], "\u{E7E7}"); // Ringer
     }
-    // "TARGET FOUND" in the title font
     if let Some(f) = TITLE_FONT.with(|c| c.get()) {
         let _t = ui.push_font(f);
         ui.get_background_draw_list()
-            .add_text([x + 64.0, y + 14.0], [0.62, 1.0, 0.74, fade], "TARGET FOUND");
+            .add_text([x + 56.0, y + 16.0], [GOOD[0], GOOD[1], GOOD[2], fade], "Target found");
     }
-    // name (bright) + sub-line
     {
         let dl = ui.get_background_draw_list();
         let nm = if name.is_empty() { format!("viewer {vid}") } else { name.clone() };
-        dl.add_text([x + 64.0, y + 42.0], [1.0, 1.0, 1.0, fade], &nm);
-        dl.add_text([x + 64.0, y + 64.0], [0.72, 0.88, 0.78, fade], &format!("{vid}  \u{00b7}  pick them now"));
+        dl.add_text([x + 56.0, y + 40.0], [TEXT[0], TEXT[1], TEXT[2], fade], &nm);
+        dl.add_text([x + 56.0, y + 60.0], [DIM[0], DIM[1], DIM[2], fade], &format!("{vid}  \u{00b7}  pick them now"));
     }
 }
 
@@ -2486,7 +2478,7 @@ thread_local! {
 /// as a single streamlined card. `first`/`last` mark the ends of the current tab's list.
 /// Section frame. The body is indented `CARD_PAD` on the left and receives the INNER width so it
 /// can leave the same margin on the right - it used to get the full width and ran to the edge.
-const CARD_PAD: f32 = 22.0;
+const CARD_PAD: f32 = 20.0;
 fn card<F: FnOnce(f32)>(ui: &Ui, w: f32, key: &'static str, first: bool, last: bool, body: F) {
     let k = zk(ui);
     let start = ui.cursor_screen_pos();
@@ -2501,7 +2493,7 @@ fn card<F: FnOnce(f32)>(ui: &Ui, w: f32, key: &'static str, first: bool, last: b
         if first || last {
             dl.add_rect(start, end, CARD_BG)
                 .filled(true)
-                .rounding(16.0 * k)
+                .rounding(12.0 * k)
                 .round_top_left(first)
                 .round_top_right(first)
                 .round_bot_left(last)
@@ -2513,9 +2505,9 @@ fn card<F: FnOnce(f32)>(ui: &Ui, w: f32, key: &'static str, first: bool, last: b
         // Basic divider between sections (drawn at the top edge, skipped above the first).
         if !first {
             dl.add_line(
-                [start[0] + 14.0 * k, start[1]],
-                [end[0] - 14.0 * k, start[1]],
-                [1.0, 1.0, 1.0, 0.07],
+                [start[0] + 16.0 * k, start[1]],
+                [end[0] - 16.0 * k, start[1]],
+                HAIRLINE,
             )
             .thickness(1.0)
             .build();
@@ -2543,84 +2535,71 @@ pub(crate) fn zk(ui: &Ui) -> f32 {
     if base > 0.0 { ui.current_font_size() / base } else { 1.0 }
 }
 
-/// A section header: an icon in a soft rounded badge, then an accent-coloured title.
+/// A section header: muted icon badge + title + quiet neutral hairline.
 fn section(ui: &Ui, icon_font: Option<imgui::FontId>, glyph: &str, title: &str, w: f32) {
     let k = zk(ui);
     if let Some(f) = icon_font {
         let p = ui.cursor_screen_pos();
-        let b = 26.0 * k; // badge size
+        let b = 24.0 * k;
         ui.get_window_draw_list()
             .add_rect([p[0], p[1] - 2.0 * k], [p[0] + b, p[1] - 2.0 * k + b], badge_bg())
             .filled(true)
-            .rounding(7.0 * k)
+            .rounding(6.0 * k)
             .build();
-        ui.set_cursor_screen_pos([p[0] + 5.0 * k, p[1] + 3.0 * k]);
+        ui.set_cursor_screen_pos([p[0] + 4.0 * k, p[1] + 2.0 * k]);
         {
             let _t = ui.push_font(f);
-            ui.text_colored(accent(), glyph);
+            ui.text_colored(DIM, glyph);
         }
-        ui.set_cursor_screen_pos([p[0] + b + 9.0 * k, p[1] + 4.0 * k]);
+        ui.set_cursor_screen_pos([p[0] + b + 8.0 * k, p[1] + 2.0 * k]);
     }
     if let Some(tf) = TITLE_FONT.with(|c| c.get()) {
         let _t = ui.push_font(tf);
-        ui.text_colored(accent(), title);
+        ui.text_colored(TEXT, title);
     } else {
-        ui.text_colored(accent(), title);
+        ui.text_colored(TEXT, title);
     }
-    // Clean 1px accent hairline under the title.
     ui.new_line();
     let aw = w.min(ui.content_region_avail()[0]);
     let p = ui.cursor_screen_pos();
     ui.get_window_draw_list()
-        .add_line([p[0], p[1] + 2.0 * k], [p[0] + aw, p[1] + 2.0 * k], crate::theme::accent_a(0.22))
+        .add_line([p[0], p[1] + 2.0 * k], [p[0] + aw, p[1] + 2.0 * k], HAIRLINE)
         .thickness(1.0)
         .build();
-    ui.dummy([0.0, 9.0 * k]);
+    ui.dummy([0.0, 8.0 * k]);
 }
 
-/// Trackside pill toggle. Flat: dark slate track (OFF) cross-fading to teal (ON), white knob
-/// with a teal ring. No glow halo. Returns true on the frame it was clicked.
+/// Flat pill toggle: dark graphite track (OFF) cross-fading to accent (ON), clean white knob.
 fn pill_toggle(ui: &Ui, id: &str, on: bool) -> bool {
     let k = zk(ui);
-    let (w, h, rad) = (54.0 * k, 26.0 * k, 13.0 * k);
+    let (w, h, rad) = (44.0 * k, 24.0 * k, 12.0 * k);
     let p = ui.cursor_screen_pos();
     let clicked = ui.invisible_button(id, [w, h]);
     let hov = ui.is_item_hovered();
-    // Eased ON amount + hover amount → knob glide (~130 ms ease-out), colour cross-fade.
     let t = anim_step(&format!("tg{id}"), if on { 1.0 } else { 0.0 }, 19.0);
     let hv = anim_step(&format!("tgh{id}"), if hov { 1.0 } else { 0.0 }, 16.0);
     let dl = ui.get_window_draw_list();
     let cy = p[1] + h * 0.5;
 
-    // ── 1. Flat body: dark slate (OFF) cross-fading to the theme accent (ON) ──
-    let body = lerp_col([0.150, 0.170, 0.172, 1.0], accent(), t);
+    let body = lerp_col([0.16, 0.18, 0.185, 1.0], accent(), t);
     dl.add_rect(p, [p[0] + w, p[1] + h], body).filled(true).rounding(rad).build();
 
-    // ── 2. Border: subtle slate (OFF) → teal (ON), brighter on hover ──
     let border = lerp_col(
-        [0.42, 0.48, 0.48, 0.36 + 0.24 * hv],
-        crate::theme::accent_hi_a(0.85),
+        lerp_col(HAIRLINE, HAIRLINE_HI, hv),
+        accent(),
         t,
     );
-    dl.add_rect(p, [p[0] + w, p[1] + h], border).rounding(rad).thickness(1.4).build();
+    dl.add_rect(p, [p[0] + w, p[1] + h], border).rounding(rad).thickness(1.0).build();
 
-    // ── 3. Knob: slides L↔R, white core, teal ring (on / hover) ──
-    let r = 11.0 * k;
+    let r = 9.0 * k;
     let travel = w - 2.0 * (r + 3.0 * k);
     let kx = p[0] + (r + 3.0 * k) + t * travel;
-    // soft drop shadow under the knob
-    dl.add_circle([kx, cy + 1.0 * k], r, [0.0, 0.0, 0.0, 0.18]).filled(true).build();
-    // knob body (clean white) + inner highlight
-    dl.add_circle([kx, cy], r, [1.0, 0.99, 1.0, 1.0]).filled(true).build();
-    dl.add_circle([kx - 1.6 * k, cy - 1.6 * k], r * 0.45, [1.0, 1.0, 1.0, 0.9]).filled(true).build();
-    // ring
-    let ring = lerp_col([0.46, 0.50, 0.50, 0.30 + 0.45 * hv], accent_hi(), t);
-    dl.add_circle([kx, cy], r, ring).thickness(2.0).build();
+    dl.add_circle([kx, cy + 1.0 * k], r, [0.0, 0.0, 0.0, 0.22]).filled(true).build();
+    dl.add_circle([kx, cy], r, [0.96, 0.97, 0.97, 1.0]).filled(true).build();
     clicked
 }
 
 /// A label row with a pill toggle right-aligned at `row_w`. Returns true if clicked.
-/// The toggle is 54 px wide plus a glow halo, so it sits ~28 px in from the card's right edge.
 pub(crate) fn toggle_row(ui: &Ui, id: &str, label: &str, on: bool, row_w: f32) -> bool {
     toggle_row_help(ui, id, label, on, row_w, None)
 }
@@ -2633,15 +2612,13 @@ pub(crate) fn toggle_row_help(ui: &Ui, id: &str, label: &str, on: bool, row_w: f
         ui.same_line_with_spacing(0.0, 6.0 * k);
         help_icon(ui, t);
     }
-    // The pill is 54 wide; end it exactly at the row's right edge so toggles line up with the
-    // cards and hairlines (the old 82 left a 28 px ragged margin once bodies got the inner width).
-    ui.same_line_with_pos(row_w - 54.0 * k);
+    ui.same_line_with_pos(row_w - 44.0 * k);
     let cp = ui.cursor_screen_pos();
-    ui.set_cursor_screen_pos([cp[0], cp[1] - 3.0 * k]);
+    ui.set_cursor_screen_pos([cp[0], cp[1] - 2.0 * k]);
     pill_toggle(ui, id, on)
 }
 
-/// Pink gradient slider drawn at the cursor. Mutates `val` while dragged; returns true on change.
+/// Flat accent slider drawn at the cursor. Mutates `val` while dragged; returns true on change.
 pub(crate) fn pink_slider_f32(ui: &Ui, id: &str, min: f32, max: f32, val: &mut f32, w: f32) -> bool {
     let k = zk(ui);
     let h = 20.0 * k;
@@ -2658,10 +2635,8 @@ pub(crate) fn pink_slider_f32(ui: &Ui, id: &str, min: f32, max: f32, val: &mut f
             changed = true;
         }
     }
-    // Eased handle highlight (hover or drag) → slight knob grow.
     let hv = anim_step(&format!("slh{id}"), if ui.is_item_hovered() || active { 1.0 } else { 0.0 }, 16.0);
     let t_real = ((*val - min) / (max - min)).clamp(0.0, 1.0);
-    // Smooth the drawn position toward the real value so the fill/knob glide.
     let t = anim_step(&format!("sl{id}"), t_real, 24.0);
     let cy = p[1] + h * 0.5;
     let fx = p[0] + w * t;
@@ -2670,10 +2645,15 @@ pub(crate) fn pink_slider_f32(ui: &Ui, id: &str, min: f32, max: f32, val: &mut f
         .filled(true)
         .rounding(3.0 * k)
         .build();
-    dl.add_rect_filled_multicolor([p[0], cy - 3.0 * k], [fx, cy + 3.0 * k], grad_l(), grad_r(), grad_r(), grad_l());
-    let kr = (8.0 + 1.0 * hv) * k;
-    dl.add_circle([fx, cy], kr, [1.0, 1.0, 1.0, 1.0]).filled(true).build();
-    dl.add_circle([fx, cy], kr, accent_hi()).thickness(2.0).build();
+    if fx > p[0] + 1.0 {
+        dl.add_rect([p[0], cy - 3.0 * k], [fx, cy + 3.0 * k], accent())
+            .filled(true)
+            .rounding(3.0 * k)
+            .build();
+    }
+    let kr = (7.0 + 1.0 * hv) * k;
+    dl.add_circle([fx, cy], kr, [0.96, 0.97, 0.97, 1.0]).filled(true).build();
+    dl.add_circle([fx, cy], kr, [0.0, 0.0, 0.0, 0.35]).thickness(1.0).build();
     changed
 }
 
@@ -2720,7 +2700,7 @@ fn hint_beside(ui: &Ui, col: [f32; 4], text: &str, h: f32) {
 
 pub(crate) fn btn(ui: &Ui, id: &str, label: &str) -> bool {
     let k = zk(ui);
-    let (pad, h) = (15.0 * k, 32.0 * k);
+    let (pad, h) = (16.0 * k, 32.0 * k);
     let ts = ui.calc_text_size(label);
     let w = ts[0] + pad * 2.0;
     let p = ui.cursor_screen_pos();
@@ -2729,25 +2709,24 @@ pub(crate) fn btn(ui: &Ui, id: &str, label: &str) -> bool {
     let dl = ui.get_window_draw_list();
     dl.add_rect(p, [p[0] + w, p[1] + h], if hov { BTN_HI } else { BTN_BG })
         .filled(true)
-        .rounding(9.0 * k)
+        .rounding(8.0 * k)
         .build();
-    dl.add_rect(p, [p[0] + w, p[1] + h], crate::theme::accent_a(if hov { 0.65 } else { 0.32 }))
-        .rounding(9.0 * k)
-        .thickness(1.2)
+    dl.add_rect(p, [p[0] + w, p[1] + h], if hov { HAIRLINE_HI } else { [1.0, 1.0, 1.0, 0.10] })
+        .rounding(8.0 * k)
+        .thickness(1.0)
         .build();
     dl.add_text([p[0] + pad, p[1] + (h - ts[1]) * 0.5], TEXT, label);
     clicked
 }
 
-/// Primary (filled teal) button, auto-sized. For a highlighted primary action.
+/// Primary (filled accent) button, auto-sized. For a highlighted primary action.
 pub(crate) fn btn_primary(ui: &Ui, id: &str, label: &str) -> bool {
-    btn_primary_sized(ui, id, label, 34.0 * zk(ui))
+    btn_primary_sized(ui, id, label, 32.0 * zk(ui))
 }
 
 /// [`btn_primary`] at an explicit height — pass `ui.frame_height()` to sit flush beside
-/// combos/inputs on the same row (the fixed 34px reads oversized next to them).
+/// combos/inputs on the same row.
 pub(crate) fn btn_primary_sized(ui: &Ui, id: &str, label: &str, h: f32) -> bool {
-    // `h` is already a screen height (callers pass frame_height() or a zk-scaled value)
     let k = zk(ui);
     let pad = if h < 30.0 * k { 12.0 * k } else { 16.0 * k };
     let ts = ui.calc_text_size(label);
@@ -2757,7 +2736,7 @@ pub(crate) fn btn_primary_sized(ui: &Ui, id: &str, label: &str, h: f32) -> bool 
     let hov = ui.is_item_hovered();
     let fill = if hov { accent_hi() } else { accent() };
     let dl = ui.get_window_draw_list();
-    dl.add_rect(p, [p[0] + w, p[1] + h], fill).filled(true).rounding((h * 0.26).min(9.0 * k)).build();
+    dl.add_rect(p, [p[0] + w, p[1] + h], fill).filled(true).rounding((h * 0.25).min(8.0 * k)).build();
     dl.add_text([p[0] + pad, p[1] + (h - ts[1]) * 0.5], crate::theme::on_accent(), label);
     clicked
 }
@@ -2768,15 +2747,15 @@ pub(crate) fn btn_primary_enabled(ui: &Ui, id: &str, label: &str, enabled: bool)
         return btn_primary(ui, id, label);
     }
     let k = zk(ui);
-    let (pad, h) = (16.0 * k, 34.0 * k);
+    let (pad, h) = (16.0 * k, 32.0 * k);
     let ts = ui.calc_text_size(label);
     let w = ts[0] + pad * 2.0;
     let p = ui.cursor_screen_pos();
     ui.invisible_button(id, [w, h]);
     let dl = ui.get_window_draw_list();
-    dl.add_rect(p, [p[0] + w, p[1] + h], crate::theme::accent_a(0.18))
+    dl.add_rect(p, [p[0] + w, p[1] + h], [1.0, 1.0, 1.0, 0.06])
         .filled(true)
-        .rounding(9.0 * k)
+        .rounding(8.0 * k)
         .build();
     dl.add_text([p[0] + pad, p[1] + (h - ts[1]) * 0.5], DIM, label);
     false
@@ -2799,11 +2778,11 @@ fn pink_slider_i32(ui: &Ui, id: &str, min: i32, max: i32, val: &mut i32, w: f32)
 /// Push the glass-window style used by the info panels. Tokens must outlive the window.
 pub(crate) fn panel_style(ui: &Ui) -> impl Sized + '_ {
     (
-        ui.push_style_color(StyleColor::WindowBg, [0.055, 0.070, 0.072, 0.97]),
-        ui.push_style_color(StyleColor::Border, card_border()),
-        ui.push_style_var(StyleVar::WindowRounding(14.0)),
-        ui.push_style_var(StyleVar::WindowBorderSize(1.5)),
-        ui.push_style_var(StyleVar::WindowPadding([14.0, 12.0])),
+        ui.push_style_color(StyleColor::WindowBg, [0.055, 0.064, 0.066, 0.97]),
+        ui.push_style_color(StyleColor::Border, [1.0, 1.0, 1.0, 0.10]),
+        ui.push_style_var(StyleVar::WindowRounding(12.0)),
+        ui.push_style_var(StyleVar::WindowBorderSize(1.0)),
+        ui.push_style_var(StyleVar::WindowPadding([16.0, 12.0])),
     )
 }
 
@@ -2845,7 +2824,7 @@ pub(crate) fn pbar(ui: &Ui, frac: f32, w: f32, h: f32, col: [f32; 4], overlay: &
 /// as a tooltip. Returns clicked. Keeps the TT rows compact vs three text buttons.
 pub(crate) fn icon_btn(ui: &Ui, id: &str, glyph: &str, tip: &str, danger: bool) -> bool {
     let k = zk(ui);
-    let sz = 30.0 * k;
+    let sz = 32.0 * k;
     let p = ui.cursor_screen_pos();
     let clicked = ui.invisible_button(id, [sz, sz]);
     let hov = ui.is_item_hovered();
@@ -2859,10 +2838,12 @@ pub(crate) fn icon_btn(ui: &Ui, id: &str, glyph: &str, tip: &str, danger: bool) 
         dl.add_rect(p, [p[0] + sz, p[1] + sz], bg).filled(true).rounding(8.0 * k).build();
         let bcol = if danger && hov {
             [0.95, 0.42, 0.50, 0.85]
+        } else if hov {
+            HAIRLINE_HI
         } else {
-            crate::theme::accent_a(if hov { 0.6 } else { 0.30 })
+            [1.0, 1.0, 1.0, 0.10]
         };
-        dl.add_rect(p, [p[0] + sz, p[1] + sz], bcol).rounding(8.0 * k).thickness(1.2).build();
+        dl.add_rect(p, [p[0] + sz, p[1] + sz], bcol).rounding(8.0 * k).thickness(1.0).build();
     }
     if let Some(f) = ICON_FONT.with(|c| c.get()) {
         let _t = ui.push_font(f);
@@ -2908,25 +2889,15 @@ pub(crate) fn text_wrapped_colored(ui: &Ui, col: [f32; 4], text: &str) {
 // the left edge), a breathing status dot, chips for state, a gradient pill for progress, pips
 // for a capped count, every changing number eased.
 
-/// Rounded card body with the house wash at the cursor. Draws the background only; the caller
-/// positions content inside and advances past it with `auto_card_end`.
+/// Flat rounded card body at the cursor. Draws the background only; caller positions content
+/// inside and advances past it with `auto_card_end`.
 pub(crate) fn auto_card(ui: &Ui, w: f32, h: f32, live: bool) -> [f32; 2] {
     let k = zk(ui);
     let p = ui.cursor_screen_pos();
     let dl = ui.get_window_draw_list();
-    dl.add_rect(p, [p[0] + w, p[1] + h], [1.0, 1.0, 1.0, 0.040]).filled(true).rounding(12.0 * k).build();
-    let acc = accent();
-    let a = if live { 0.18 } else { 0.08 };
-    let (wl, wr) = ([acc[0], acc[1], acc[2], a], [acc[0], acc[1], acc[2], 0.0]);
-    dl.add_rect(p, [p[0] + 24.0 * k, p[1] + h], wl)
-        .filled(true)
-        .rounding(12.0 * k)
-        .round_top_right(false)
-        .round_bot_right(false)
-        .build();
-    dl.add_rect_filled_multicolor([p[0] + 24.0 * k, p[1]], [p[0] + w * 0.72, p[1] + h], wl, wr, wr, wl);
-    let edge = if live { crate::theme::accent_a(0.35) } else { [1.0, 1.0, 1.0, 0.09] };
-    dl.add_rect(p, [p[0] + w, p[1] + h], edge).rounding(12.0 * k).thickness(1.0).build();
+    dl.add_rect(p, [p[0] + w, p[1] + h], [1.0, 1.0, 1.0, 0.04]).filled(true).rounding(8.0 * k).build();
+    let edge = if live { crate::theme::accent_a(0.40) } else { HAIRLINE };
+    dl.add_rect(p, [p[0] + w, p[1] + h], edge).rounding(8.0 * k).thickness(1.0).build();
     p
 }
 pub(crate) fn auto_card_end(ui: &Ui, p: [f32; 2], h: f32) {
@@ -2934,28 +2905,19 @@ pub(crate) fn auto_card_end(ui: &Ui, p: [f32; 2], h: f32) {
     ui.dummy([1.0, 8.0 * zk(ui)]);
 }
 
-/// Status dot that breathes while `live`, with a soft halo. Advances the cursor like status_dot.
-pub(crate) fn pulse_dot(ui: &Ui, key: &str, color: [f32; 4], live: bool) {
+/// Crisp flat status dot (no pulsing halo). Advances the cursor like status_dot.
+pub(crate) fn pulse_dot(ui: &Ui, _key: &str, color: [f32; 4], live: bool) {
     let k = zk(ui);
     let p = ui.cursor_screen_pos();
     let h = ui.text_line_height_with_spacing();
     let c = [p[0] + 6.0 * k, p[1] + h * 0.5];
-    let a = if live {
-        advance_flow_phase(key);
-        let ph = anim_get(key);
-        0.55 + 0.45 * ((ph * std::f32::consts::TAU).sin() * 0.5 + 0.5)
-    } else {
-        0.75
-    };
+    let a = if live { 1.0 } else { 0.45 };
     let dl = ui.get_window_draw_list();
-    if live {
-        dl.add_circle(c, 8.5 * k, [color[0], color[1], color[2], 0.10 + 0.12 * a]).filled(true).build();
-    }
-    dl.add_circle(c, 4.2 * k, [color[0], color[1], color[2], a]).filled(true).build();
+    dl.add_circle(c, 4.0 * k, [color[0], color[1], color[2], a]).filled(true).build();
     ui.dummy([16.0 * k, h]);
 }
 
-/// Gradient progress pill on a dim track, eased. `label_l` sits above-left, `label_r` above-right.
+/// Solid accent progress bar on a dim track, eased. `label_l` sits above-left, `label_r` above-right.
 pub(crate) fn progress_pill(ui: &Ui, key: &str, w: f32, frac: f32, label_l: &str, label_r: &str) {
     let f = anim_step(key, frac.clamp(0.0, 1.0), 9.0);
     let p = ui.cursor_screen_pos();
@@ -2965,27 +2927,21 @@ pub(crate) fn progress_pill(ui: &Ui, key: &str, w: f32, frac: f32, label_l: &str
         dl.add_text([p[0], p[1]], DIM, label_l);
         let ts = ui.calc_text_size(label_r);
         dl.add_text([p[0] + w - ts[0], p[1]], DIM, label_r);
-        let bar_y = p[1] + lh + 5.0;
+        let bar_y = p[1] + lh + 4.0;
         let h = 8.0;
         dl.add_rect([p[0], bar_y], [p[0] + w, bar_y + h], [1.0, 1.0, 1.0, 0.08]).filled(true).rounding(4.0).build();
         let fw = (w * f).max(if f > 0.0 { 8.0 } else { 0.0 });
         if fw > 0.0 {
-            let (l, r) = opt_grad_colors();
-            opt_gradient_pill(&dl, [p[0], bar_y], fw, h, 4.0, l, r);
+            dl.add_rect([p[0], bar_y], [p[0] + fw, bar_y + h], accent()).filled(true).rounding(4.0).build();
         }
     }
-    ui.dummy([w, lh + 5.0 + 8.0]);
+    ui.dummy([w, lh + 4.0 + 8.0]);
 }
 
-/// A row of small chips acting as one choice; returns the index clicked. For a handful of discrete
-/// values a slider cannot land on precisely - six stops inside 100 px is a control you fight.
+/// A row of small chips acting as one choice; returns the index clicked.
 pub(crate) fn chip_choice(ui: &Ui, id: &str, labels: &[&str], sel: usize) -> Option<usize> {
-    let (h, pad, gap) = (22.0, 9.0, 5.0);
+    let (h, pad, gap) = (24.0, 8.0, 4.0);
     let mut clicked = None;
-    // Every chip is placed at ONE y, taken once at entry. `same_line` would not do it: imgui
-    // carries a line's y from the first item on it, and a preceding `label_beside` has already
-    // nudged that down to centre its label - so the first chip landed on the cursor and the rest
-    // landed 3 px lower. Measured, not theorised.
     let start = ui.cursor_screen_pos();
     let (mut x, y) = (start[0], start[1]);
     for (i, l) in labels.iter().enumerate() {
@@ -3001,10 +2957,10 @@ pub(crate) fn chip_choice(ui: &Ui, id: &str, labels: &[&str], sel: usize) -> Opt
         let on = i == sel;
         let dl = ui.get_window_draw_list();
         let plate = if on { accent() } else if hov { BTN_HI } else { BTN_BG };
-        dl.add_rect(p, [p[0] + w, p[1] + h], plate).filled(true).rounding(h * 0.5).build();
+        dl.add_rect(p, [p[0] + w, p[1] + h], plate).filled(true).rounding(6.0).build();
         if !on {
-            dl.add_rect(p, [p[0] + w, p[1] + h], crate::theme::accent_a(if hov { 0.5 } else { 0.22 }))
-                .rounding(h * 0.5)
+            dl.add_rect(p, [p[0] + w, p[1] + h], if hov { HAIRLINE_HI } else { HAIRLINE })
+                .rounding(6.0)
                 .thickness(1.0)
                 .build();
         }
@@ -3998,24 +3954,22 @@ fn opt_skill_card(
         } else {
             (dim([1.0, 1.0, 1.0, 0.045]), dim([1.0, 1.0, 1.0, 0.0]))
         };
-        dl.add_rect(p, [p[0] + 24.0, p[1] + h], wl)
-            .filled(true)
-            .rounding(12.0)
-            .round_top_right(false)
-            .round_bot_right(false)
-            .build();
-        // Start the gradient exactly where the cap ends. It used to begin 1px INSIDE the cap, and
-        // both rects paint `wl` there — the doubled alpha drew a faint vertical line down every
-        // card, 24px in. Abutting removes it without reopening the bare strip an inset caused.
-        dl.add_rect_filled_multicolor([p[0] + 24.0, p[1]], [p[0] + w * 0.72, p[1] + h], wl, wr, wr, wl);
-        dl.add_rect(p, [p[0] + w, p[1] + h], edge).rounding(12.0).thickness(1.0).build();
+        dl.add_rect(p, [p[0] + w, p[1] + h], dim([1.0, 1.0, 1.0, 0.035])).filled(true).rounding(8.0).build();
+        let edge = if must {
+            crate::theme::accent_a(0.55)
+        } else if gold {
+            dim([0.80, 0.70, 0.52, 0.35])
+        } else {
+            dim(HAIRLINE)
+        };
+        dl.add_rect(p, [p[0] + w, p[1] + h], edge).rounding(8.0).thickness(1.0).build();
         // Icon plate: rounded square with its own soft fill + rarity ring.
         let plate = 38.0 * s;
-        let pp = [p[0] + 9.0 * s, p[1] + (h - plate) * 0.5];
+        let pp = [p[0] + 8.0 * s, p[1] + (h - plate) * 0.5];
         let plate_bg = dim(if gold { [0.85, 0.70, 0.38, 0.13] } else { [1.0, 1.0, 1.0, 0.06] });
         let plate_ring = dim(if gold { [0.90, 0.75, 0.40, 0.75] } else { [1.0, 1.0, 1.0, 0.14] });
-        dl.add_rect(pp, [pp[0] + plate, pp[1] + plate], plate_bg).filled(true).rounding(9.0).build();
-        dl.add_rect(pp, [pp[0] + plate, pp[1] + plate], plate_ring).rounding(9.0).thickness(1.1).build();
+        dl.add_rect(pp, [pp[0] + plate, pp[1] + plate], plate_bg).filled(true).rounding(6.0).build();
+        dl.add_rect(pp, [pp[0] + plate, pp[1] + plate], plate_ring).rounding(6.0).thickness(1.0).build();
         let isz = plate - 8.0 * s;
         let ip = [pp[0] + 4.0 * s, pp[1] + 4.0 * s];
         if let Some(t) = opt_skill_icon(it.skill_id) {
@@ -4535,8 +4489,7 @@ fn draw_race_summary_window(ui: &Ui) {
         .unwrap_or((((dw - bw) * 0.5).max(10.0), ((dh - bh) * 0.5).max(20.0), bw, bh));
     let _style = panel_style(ui);
     let _widgets = opt_widget_style(ui);
-    let _rounding = ui.push_style_var(StyleVar::WindowRounding(16.0));
-    let _noborder = ui.push_style_color(StyleColor::Border, [0.0, 0.0, 0.0, 0.0]);
+    let _rounding = ui.push_style_var(StyleVar::WindowRounding(12.0));
     ui.window("Trackside \u{00b7} Race summary")
         .position([px, py], Condition::FirstUseEver)
         .size([sw, sh], Condition::FirstUseEver)
@@ -4545,24 +4498,20 @@ fn draw_race_summary_window(ui: &Ui) {
         .resizable(true)
         .build(|| {
             persist_window(ui, "racesum");
-            {
-                let (gl, gr) = opt_grad_colors();
-                opt_gradient_border(ui, ui.window_pos(), ui.window_size(), 16.0, [gl[0], gl[1], gl[2], 0.55], [gr[0], gr[1], gr[2], 0.55]);
-            }
             let w = ui.window_size()[0];
             let s = (w / bw).clamp(0.75, 1.6);
             ui.set_window_font_scale(s);
-            let pad = 18.0 * s;
+            let pad = 16.0 * s;
             ui.set_cursor_pos([pad, pad]);
             let cw = (ui.content_region_avail()[0] - pad).max(300.0 * s);
 
-            // ── header: brand line, race line, close ──
+            // ── header: section label, race title, chips, close ──
             {
                 let p = ui.cursor_screen_pos();
                 {
                     let dl = ui.get_window_draw_list();
-                    ui.set_window_font_scale(s * 0.72);
-                    dl.add_text([p[0], p[1] - 1.0 * s], crate::theme::accent(), "R A C E   S U M M A R Y");
+                    ui.set_window_font_scale(s * 0.78);
+                    dl.add_text([p[0], p[1]], DIM, "Race summary");
                     ui.set_window_font_scale(s);
                 }
                 {
@@ -4582,7 +4531,7 @@ fn draw_race_summary_window(ui: &Ui) {
                         title = "Race".into();
                     }
                     let dl = ui.get_window_draw_list();
-                    dl.add_text([p[0], p[1] + 14.0 * s], TEXT, &title);
+                    dl.add_text([p[0], p[1] + 16.0 * s], TEXT, &title);
                 }
                 // chips: condition · weather · season · type
                 {
@@ -4599,8 +4548,8 @@ fn draw_race_summary_window(ui: &Ui) {
                         other => chips.push(other.to_string()),
                     }
                     let xsz = 28.0 * s;
-                    ui.set_cursor_screen_pos([p[0], p[1] + 14.0 * s]);
-                    chip_row_right(ui, &chips, cw - xsz - 10.0 * s, p[1] + 14.0 * s);
+                    ui.set_cursor_screen_pos([p[0], p[1] + 16.0 * s]);
+                    chip_row_right(ui, &chips, cw - xsz - 8.0 * s, p[1] + 16.0 * s);
                 }
                 let xsz = 28.0 * s;
                 let xp = [p[0] + cw - xsz, p[1]];
@@ -4610,16 +4559,16 @@ fn draw_race_summary_window(ui: &Ui) {
                 {
                     let dl = ui.get_window_draw_list();
                     let bg = if hov { [1.0, 1.0, 1.0, 0.13] } else { [1.0, 1.0, 1.0, 0.06] };
-                    dl.add_rect(xp, [xp[0] + xsz, xp[1] + xsz], bg).filled(true).rounding(9.0).build();
+                    dl.add_rect(xp, [xp[0] + xsz, xp[1] + xsz], bg).filled(true).rounding(6.0).build();
                     let c = if hov { TEXT } else { DIM };
                     let (m, e2) = (xsz * 0.34, xsz * 0.66);
-                    dl.add_line([xp[0] + m, xp[1] + m], [xp[0] + e2, xp[1] + e2], c).thickness(1.7).build();
-                    dl.add_line([xp[0] + e2, xp[1] + m], [xp[0] + m, xp[1] + e2], c).thickness(1.7).build();
+                    dl.add_line([xp[0] + m, xp[1] + m], [xp[0] + e2, xp[1] + e2], c).thickness(1.5).build();
+                    dl.add_line([xp[0] + e2, xp[1] + m], [xp[0] + m, xp[1] + e2], c).thickness(1.5).build();
                 }
                 if clicked {
                     rs::set_window_open(false);
                 }
-                ui.set_cursor_screen_pos([p[0], p[1] + 46.0 * s]);
+                ui.set_cursor_screen_pos([p[0], p[1] + 44.0 * s]);
             }
 
             // ── column layout (fractions of the content width) ──
@@ -4643,17 +4592,17 @@ fn draw_race_summary_window(ui: &Ui) {
                 let dl = ui.get_window_draw_list();
                 for (x, label) in [
                     (col_place, "#"),
-                    (col_name, "RUNNER"),
-                    (col_style, "STYLE"),
-                    (col_time, "TIME"),
-                    (col_gap, "GAP"),
-                    (col_pop, "POP"),
+                    (col_name, "Runner"),
+                    (col_style, "Style"),
+                    (col_time, "Time"),
+                    (col_gap, "Gap"),
+                    (col_pop, "Pop"),
                     (col_stats + stat_w - ui.calc_text_size("SPD")[0], "SPD"),
                     (col_stats + stat_w * 2.0 - ui.calc_text_size("STA")[0], "STA"),
                     (col_stats + stat_w * 3.0 - ui.calc_text_size("POW")[0], "POW"),
                     (col_stats + stat_w * 4.0 - ui.calc_text_size("GUT")[0], "GUT"),
                     (col_stats + stat_w * 5.0 - ui.calc_text_size("WIT")[0], "WIT"),
-                    (col_skills, "SKILLS"),
+                    (col_skills, "Skills"),
                 ] {
                     dl.add_text([x, y], DIM, label);
                 }
@@ -4690,7 +4639,7 @@ fn draw_race_summary_window(ui: &Ui) {
                         } else {
                             [1.0, 1.0, 1.0, 0.025]
                         };
-                        dl.add_rect(top, [top[0] + cw, top[1] + row_h], plate).filled(true).rounding(9.0 * s).build();
+                        dl.add_rect(top, [top[0] + cw, top[1] + row_h], plate).filled(true).rounding(6.0 * s).build();
                         let ty = top[1] + (row_h - lh) * 0.5;
                         // place
                         {
@@ -4763,7 +4712,7 @@ fn draw_race_summary_window(ui: &Ui) {
                         let ix = col_name;
                         if r.skills.is_empty() && r.hit_by.is_empty() {
                             ui.set_cursor_screen_pos([ix, ui.cursor_screen_pos()[1]]);
-                            ui.text_colored(DIM, "No skills fired.");
+                            ui.text_colored(DIM, "No skills fired");
                         }
                         for h in &r.skills {
                             let p = ui.cursor_screen_pos();
@@ -4807,9 +4756,9 @@ fn draw_race_summary_window(ui: &Ui) {
                     }
                 }
             });
-            ui.dummy([0.0, 6.0 * s]);
+            ui.dummy([0.0, 8.0 * s]);
             ui.set_window_font_scale(s * 0.8);
-            ui.text_colored(DIM, "From the game's own race simulation. Click a runner for its skills.");
+            ui.text_colored(DIM, "From the game's race simulation \u{00b7} click a runner for skills");
             ui.set_window_font_scale(s);
         });
 }
@@ -4839,7 +4788,7 @@ fn draw_race_summary_panel(ui: &Ui, _w: f32) {
                 rs::set_window_open(true);
             }
             if rs::pending() {
-                ui.text_colored(DIM, "A summary is ready and will appear on the result panel.");
+                ui.text_colored(DIM, "Summary ready \u{2014} opens on the result panel");
             }
         }
         None => status_dot(ui, DIM, "No race yet this session"),
@@ -4872,63 +4821,12 @@ fn opt_widget_style(ui: &Ui) -> impl Sized + '_ {
             ui.push_style_color(StyleColor::CheckMark, accent()),
         ),
         (
-            ui.push_style_var(StyleVar::FrameRounding(8.0)),
-            ui.push_style_var(StyleVar::PopupRounding(10.0)),
-            ui.push_style_var(StyleVar::FramePadding([9.0, 5.0])),
-            ui.push_style_var(StyleVar::ScrollbarRounding(6.0)),
+            ui.push_style_var(StyleVar::FrameRounding(6.0)),
+            ui.push_style_var(StyleVar::PopupRounding(8.0)),
+            ui.push_style_var(StyleVar::FramePadding([8.0, 4.0])),
+            ui.push_style_var(StyleVar::ScrollbarRounding(4.0)),
         ),
     )
-}
-
-/// The optimizer's two-stop gradient. Left = silk accent; right = the silk secondary
-/// LIFTED toward white — without the lift, same-hue themes (e.g. the house teals)
-/// render gradients that read as flat fills.
-fn opt_grad_colors() -> ([f32; 4], [f32; 4]) {
-    let l = crate::theme::accent();
-    let r = crate::theme::secondary();
-    (l, [(r[0] + 0.24).min(1.0), (r[1] + 0.24).min(1.0), (r[2] + 0.24).min(1.0), 1.0])
-}
-
-/// Gradient border stroke: N clipped slices of a rounded-rect outline, each tinted by the
-/// interpolated colour — imgui can't stroke gradients natively.
-fn opt_gradient_border(ui: &Ui, p: [f32; 2], size: [f32; 2], rounding: f32, l: [f32; 4], r: [f32; 4]) {
-    let dl = ui.get_window_draw_list();
-    const N: usize = 24;
-    let sw = size[0] / N as f32;
-    for i in 0..N {
-        let t = (i as f32 + 0.5) / N as f32;
-        let c = [
-            l[0] + (r[0] - l[0]) * t,
-            l[1] + (r[1] - l[1]) * t,
-            l[2] + (r[2] - l[2]) * t,
-            l[3] + (r[3] - l[3]) * t,
-        ];
-        let x0 = p[0] + sw * i as f32;
-        dl.with_clip_rect([x0, p[1]], [x0 + sw + 1.0, p[1] + size[1]], || {
-            dl.add_rect(p, [p[0] + size[0], p[1] + size[1]], c).rounding(rounding).thickness(1.6).build();
-        });
-    }
-}
-
-/// Horizontal gradient bar/button fill with true rounded pill caps: gradient body inset by
-/// the cap radius + solid end caps drawn as corner-rounded rects.
-fn opt_gradient_pill(dl: &imgui::DrawListMut, p: [f32; 2], w: f32, h: f32, r: f32, l: [f32; 4], rt: [f32; 4]) {
-    let r = r.min(w * 0.5);
-    dl.add_rect(p, [p[0] + r * 2.0, p[1] + h], l)
-        .filled(true)
-        .rounding(r)
-        .round_top_right(false)
-        .round_bot_right(false)
-        .build();
-    dl.add_rect([p[0] + w - r * 2.0, p[1]], [p[0] + w, p[1] + h], rt)
-        .filled(true)
-        .rounding(r)
-        .round_top_left(false)
-        .round_bot_left(false)
-        .build();
-    if w > r * 4.0 {
-        dl.add_rect_filled_multicolor([p[0] + r * 2.0 - 1.0, p[1]], [p[0] + w - r * 2.0 + 1.0, p[1] + h], l, rt, rt, l);
-    }
 }
 
 /// The floating end-of-career Skill Optimizer window (mockup: docs-internal; manual open
@@ -4943,9 +4841,7 @@ fn draw_skill_optimizer(ui: &Ui) {
         .unwrap_or(((dw - bw) * 0.5, ((dh - bh) * 0.5).max(20.0), bw, bh));
     let _style = panel_style(ui);
     let _widgets = opt_widget_style(ui);
-    let _rounding = ui.push_style_var(StyleVar::WindowRounding(16.0));
-    // The stock 1px border is replaced by our sliced gradient stroke (drawn in the closure).
-    let _noborder = ui.push_style_color(StyleColor::Border, [0.0, 0.0, 0.0, 0.0]);
+    let _rounding = ui.push_style_var(StyleVar::WindowRounding(12.0));
     ui.window("Trackside \u{00b7} Skill Optimizer")
         .position([px, py], Condition::FirstUseEver)
         .size([sw, sh], Condition::FirstUseEver)
@@ -4954,86 +4850,78 @@ fn draw_skill_optimizer(ui: &Ui) {
         .resizable(true)
         .build(|| {
             persist_window(ui, "skopt");
-            // Full-window gradient border, silk accent → lifted secondary.
-            {
-                let (gl, gr) = opt_grad_colors();
-                let bl = [gl[0], gl[1], gl[2], 0.55];
-                let br = [gr[0], gr[1], gr[2], 0.55];
-                opt_gradient_border(ui, ui.window_pos(), ui.window_size(), 16.0, bl, br);
-            }
             let w = ui.window_size()[0];
             let s = (w / bw).clamp(0.75, 2.2);
             ui.set_window_font_scale(s);
-            let pad = 18.0 * s;
+            let pad = 16.0 * s;
             let cw = w - pad * 2.0;
             ui.set_cursor_pos([pad, pad]);
 
             // ── Header: portrait · brand + title + caption · plated close ──
             {
                 let p = ui.cursor_screen_pos();
-                let psz = 50.0 * s;
+                let psz = 48.0 * s;
                 {
                     let dl = ui.get_window_draw_list();
                     if let Some(t) = opt_portrait(adv::chara_id()) {
                         dl.add_image_rounded(t, p, [p[0] + psz, p[1] + psz], psz * 0.5).build();
                     } else {
-                        dl.add_circle([p[0] + psz * 0.5, p[1] + psz * 0.5], psz * 0.5 - 1.0, crate::theme::accent_a(0.16))
+                        dl.add_circle([p[0] + psz * 0.5, p[1] + psz * 0.5], psz * 0.5 - 1.0, [1.0, 1.0, 1.0, 0.06])
                             .filled(true)
                             .build();
                     }
-                    dl.add_circle([p[0] + psz * 0.5, p[1] + psz * 0.5], psz * 0.5, crate::theme::accent_a(0.8))
-                        .thickness(1.6)
+                    dl.add_circle([p[0] + psz * 0.5, p[1] + psz * 0.5], psz * 0.5, HAIRLINE_HI)
+                        .thickness(1.0)
                         .build();
                 }
                 // Brand / title / caption column.
-                let tx = p[0] + psz + 13.0 * s;
+                let tx = p[0] + psz + 12.0 * s;
                 {
                     let dl = ui.get_window_draw_list();
                     ui.set_window_font_scale(s * 0.78);
-                    dl.add_text([tx, p[1] - 1.0 * s], crate::theme::accent(), "T R A C K S I D E");
+                    dl.add_text([tx, p[1]], DIM, "Trackside");
                     ui.set_window_font_scale(s);
                 }
                 {
                     let _t = opt_semibold(ui, true);
                     let dl = ui.get_window_draw_list();
-                    dl.add_text([tx, p[1] + 13.0 * s], TEXT, "Skill optimizer");
+                    dl.add_text([tx, p[1] + 14.0 * s], TEXT, "Skill optimizer");
                 }
                 {
-                    // Chara name when known (matches Heaven's header), else the context caption.
                     let name = adv::chara_display_name();
                     let dl = ui.get_window_draw_list();
                     ui.set_window_font_scale(s * 0.78);
                     if name.is_empty() {
-                        dl.add_text([tx, p[1] + 36.0 * s], DIM, "C A R E E R   F I N I S H");
+                        dl.add_text([tx, p[1] + 34.0 * s], DIM, "Career finish");
                     } else {
-                        dl.add_text([tx, p[1] + 35.0 * s], [0.72, 0.78, 0.80, 1.0], &name);
+                        dl.add_text([tx, p[1] + 34.0 * s], [0.72, 0.76, 0.76, 1.0], &name);
                     }
                     ui.set_window_font_scale(s);
                 }
-                // Close: rounded-square plate with the ✕ drawn in.
-                let xsz = 30.0 * s;
-                let xp = [p[0] + cw - xsz, p[1] + 2.0 * s];
+                // Close: rounded-square plate with the X drawn in.
+                let xsz = 28.0 * s;
+                let xp = [p[0] + cw - xsz, p[1]];
                 ui.set_cursor_screen_pos(xp);
                 let clicked = ui.invisible_button("##skopt_x", [xsz, xsz]);
                 let hov = ui.is_item_hovered();
                 {
                     let dl = ui.get_window_draw_list();
                     let bg = if hov { [1.0, 1.0, 1.0, 0.13] } else { [1.0, 1.0, 1.0, 0.06] };
-                    dl.add_rect(xp, [xp[0] + xsz, xp[1] + xsz], bg).filled(true).rounding(9.0).build();
+                    dl.add_rect(xp, [xp[0] + xsz, xp[1] + xsz], bg).filled(true).rounding(6.0).build();
                     let c = if hov { TEXT } else { DIM };
                     let (m, e) = (xsz * 0.34, xsz * 0.66);
-                    dl.add_line([xp[0] + m, xp[1] + m], [xp[0] + e, xp[1] + e], c).thickness(1.7).build();
-                    dl.add_line([xp[0] + e, xp[1] + m], [xp[0] + m, xp[1] + e], c).thickness(1.7).build();
+                    dl.add_line([xp[0] + m, xp[1] + m], [xp[0] + e, xp[1] + e], c).thickness(1.5).build();
+                    dl.add_line([xp[0] + e, xp[1] + m], [xp[0] + m, xp[1] + e], c).thickness(1.5).build();
                 }
                 if clicked {
                     adv::set_window_open(false);
                 }
-                ui.set_cursor_screen_pos([p[0], p[1] + psz + 14.0 * s]);
+                ui.set_cursor_screen_pos([p[0], p[1] + psz + 16.0 * s]);
             }
 
             let Some(res) = adv::last_result() else {
-                ui.text_colored(WARN, "No recommendation yet.");
-                ui.text_colored(DIM, "Gameplay tab \u{2192} Skill advisor \u{2192} Recommend.");
+                ui.text_colored(WARN, "No recommendation yet");
+                ui.text_colored(DIM, "Gameplay tab \u{2192} Skill advisor \u{2192} Recommend");
                 return;
             };
 
@@ -5046,26 +4934,20 @@ fn draw_skill_optimizer(ui: &Ui) {
             let anim_rating = anim_step("skopt_rating", target_rating as f32, 9.0);
             let remaining_gain = (res.projected.total - target_rating).max(0);
 
-            // ── Hero card: CURRENT RATING + animated rank-progress bar ──
+            // ── Hero card: current rating + flat rank progress bar ──
             {
                 let p = ui.cursor_screen_pos();
-                let hh = 130.0 * s;
+                let hh = 128.0 * s;
                 {
                     let dl = ui.get_window_draw_list();
-                    dl.add_rect(p, [p[0] + cw, p[1] + hh], [1.0, 1.0, 1.0, 0.045]).filled(true).rounding(14.0).build();
-                    let wl = crate::theme::accent_a(0.10);
-                    let wr = crate::theme::accent_a(0.02);
-                    dl.add_rect(p, [p[0] + 28.0, p[1] + hh], wl).filled(true).rounding(14.0).round_top_right(false).round_bot_right(false).build();
-                    // Abut the cap, don't overlap it — same doubled-alpha seam as the skill cards.
-                    dl.add_rect_filled_multicolor([p[0] + 28.0, p[1]], [p[0] + cw - 14.0, p[1] + hh], wl, wr, wr, wl);
-                    dl.add_rect(p, [p[0] + cw, p[1] + hh], crate::theme::accent_a(0.30)).rounding(14.0).thickness(1.2).build();
+                    dl.add_rect(p, [p[0] + cw, p[1] + hh], [1.0, 1.0, 1.0, 0.04]).filled(true).rounding(8.0).build();
+                    dl.add_rect(p, [p[0] + cw, p[1] + hh], HAIRLINE).rounding(8.0).thickness(1.0).build();
                 }
                 let pad = 16.0 * s;
-                // Label + big live rating.
                 {
                     let dl = ui.get_window_draw_list();
-                    ui.set_window_font_scale(s * 0.74);
-                    dl.add_text([p[0] + pad, p[1] + 13.0 * s], DIM, "C U R R E N T   R A T I N G");
+                    ui.set_window_font_scale(s * 0.78);
+                    dl.add_text([p[0] + pad, p[1] + 12.0 * s], DIM, "Current rating");
                     ui.set_window_font_scale(s);
                 }
                 {
@@ -5073,30 +4955,29 @@ fn draw_skill_optimizer(ui: &Ui) {
                     ui.set_window_font_scale(s * 2.1);
                     let big = adv::fmt_thousands(anim_rating.round() as i32);
                     let dl = ui.get_window_draw_list();
-                    dl.add_text([p[0] + pad - 1.0 * s, p[1] + 26.0 * s], [0.97, 0.97, 0.99, 1.0], &big);
+                    dl.add_text([p[0] + pad, p[1] + 28.0 * s], TEXT, &big);
                     ui.set_window_font_scale(s);
                 }
-                // Remaining-gain pill, top-right.
+                // Remaining-gain chip, top-right.
                 if remaining_gain > 0 {
                     let _v = opt_semibold(ui, false);
                     let gain = format!("+{}", adv::fmt_thousands(remaining_gain));
                     let gts = ui.calc_text_size(&gain);
-                    let (gp, gh) = (9.0 * s, 22.0 * s);
+                    let (gp, gh) = (8.0 * s, 22.0 * s);
                     let gx = p[0] + cw - gts[0] - gp * 2.0 - pad;
                     let gy = p[1] + 20.0 * s;
                     let dl = ui.get_window_draw_list();
-                    dl.add_rect([gx, gy], [gx + gts[0] + gp * 2.0, gy + gh], [0.22, 0.48, 0.34, 0.30]).filled(true).rounding(gh * 0.5).build();
-                    dl.add_rect([gx, gy], [gx + gts[0] + gp * 2.0, gy + gh], [0.45, 0.85, 0.62, 0.70]).rounding(gh * 0.5).thickness(1.1).build();
-                    dl.add_text([gx + gp, gy + (gh - gts[1]) * 0.5], [0.62, 0.95, 0.75, 1.0], &gain);
+                    dl.add_rect([gx, gy], [gx + gts[0] + gp * 2.0, gy + gh], [0.22, 0.48, 0.34, 0.28]).filled(true).rounding(6.0).build();
+                    dl.add_rect([gx, gy], [gx + gts[0] + gp * 2.0, gy + gh], [GOOD[0], GOOD[1], GOOD[2], 0.45]).rounding(6.0).thickness(1.0).build();
+                    dl.add_text([gx + gp, gy + (gh - gts[1]) * 0.5], GOOD, &gain);
                 }
-                // ── Animated rank-progress bar: [cur emblem] ==== +N ==== [next emblem] ──
+                // ── Flat rank-progress bar: [cur emblem] ==== +N ==== [next emblem] ──
                 {
                     let esz = 40.0 * s;
-                    let by = p[1] + hh - esz - 14.0 * s;
+                    let by = p[1] + hh - esz - 12.0 * s;
                     let cur_id = adv::rank_id_for(anim_rating.round() as i32);
                     let (rmin, rmax) = adv::rank_bounds(anim_rating.round() as i32);
                     let (next_id, next_at) = adv::next_rank(anim_rating.round() as i32).unwrap_or((cur_id, rmax));
-                    // Emblem drawer: dumped art, else silk roundel with the rank letters.
                     let draw_emblem = |ui: &Ui, id: i32, ex: f32| {
                         let ep = [ex, by];
                         if let Some(t) = opt_rank_tex(id) {
@@ -5105,61 +4986,49 @@ fn draw_skill_optimizer(ui: &Ui) {
                             let cx = [ep[0] + esz * 0.5, ep[1] + esz * 0.5];
                             {
                                 let dl = ui.get_window_draw_list();
-                                dl.add_circle(cx, esz * 0.5, crate::theme::accent_a(0.16)).filled(true).build();
-                                dl.add_circle(cx, esz * 0.5, crate::theme::accent()).thickness(1.8).build();
+                                dl.add_circle(cx, esz * 0.5, [1.0, 1.0, 1.0, 0.06]).filled(true).build();
+                                dl.add_circle(cx, esz * 0.5, crate::theme::accent()).thickness(1.5).build();
                             }
                             let _t = opt_semibold(ui, true);
                             ui.set_window_font_scale(s * 0.8);
                             let lbl = adv::rank_label(id);
                             let ts = ui.calc_text_size(&lbl);
-                            ui.get_window_draw_list().add_text([cx[0] - ts[0] * 0.5, cx[1] - ts[1] * 0.5], crate::theme::accent_hi(), &lbl);
+                            ui.get_window_draw_list().add_text([cx[0] - ts[0] * 0.5, cx[1] - ts[1] * 0.5], TEXT, &lbl);
                             ui.set_window_font_scale(s);
                         }
                     };
                     draw_emblem(ui, cur_id, p[0] + pad);
                     draw_emblem(ui, next_id, p[0] + cw - pad - esz);
-                    // Track + animated flowing gradient fill between the emblems.
-                    let tx0 = p[0] + pad + esz + 10.0 * s;
-                    let tx1 = p[0] + cw - pad - esz - 10.0 * s;
+                    let tx0 = p[0] + pad + esz + 12.0 * s;
+                    let tx1 = p[0] + cw - pad - esz - 12.0 * s;
                     let tw = (tx1 - tx0).max(1.0);
-                    let bh3 = 12.0 * s;
+                    let bh3 = 8.0 * s;
                     let bcy = by + esz * 0.5;
                     let span = (next_at - rmin).max(1) as f32;
                     let frac = ((anim_rating - rmin as f32) / span).clamp(0.0, 1.0);
-                    let flow = anim_get("skopt_flow_phase"); // free-running, advanced after the card
                     {
                         let dl = ui.get_window_draw_list();
-                        dl.add_rect([tx0, bcy - bh3 * 0.5], [tx0 + tw, bcy + bh3 * 0.5], [1.0, 1.0, 1.0, 0.07]).filled(true).rounding(bh3 * 0.5).build();
+                        dl.add_rect([tx0, bcy - bh3 * 0.5], [tx0 + tw, bcy + bh3 * 0.5], [1.0, 1.0, 1.0, 0.08]).filled(true).rounding(4.0).build();
                         if frac > 0.005 {
                             let fw = (tw * frac).max(bh3);
-                            // Flowing gradient: phase-shift the two stops so the fill "streams".
-                            let (gl, gr) = opt_grad_colors();
-                            let t = (flow * std::f32::consts::TAU).sin() * 0.5 + 0.5;
-                            let mix = |a: [f32; 4], b: [f32; 4], k: f32| [a[0]+(b[0]-a[0])*k, a[1]+(b[1]-a[1])*k, a[2]+(b[2]-a[2])*k, 1.0];
-                            opt_gradient_pill(&dl, [tx0, bcy - bh3 * 0.5], fw, bh3, bh3 * 0.5, mix(gl, gr, t * 0.4), mix(gr, gl, t * 0.4));
-                            let hi = crate::theme::accent_hi();
-                            dl.add_circle([tx0 + fw - bh3 * 0.5, bcy], bh3 * 0.42, [1.0, 1.0, 1.0, 0.9]).filled(true).build();
-                            let _ = hi;
+                            dl.add_rect([tx0, bcy - bh3 * 0.5], [tx0 + fw, bcy + bh3 * 0.5], accent()).filled(true).rounding(4.0).build();
                         }
                     }
-                    // Distance readout centered on the track (icon-only design: number, not "to UG").
                     {
                         let _v = opt_semibold(ui, false);
                         let dist = next_at - anim_rating.round() as i32;
-                        let txt = if dist > 0 { format!("+{}", adv::fmt_thousands(dist)) } else { "MAXED".into() };
+                        let txt = if dist > 0 { format!("+{}", adv::fmt_thousands(dist)) } else { "Maxed".into() };
                         ui.set_window_font_scale(s * 0.82);
                         let ts = ui.calc_text_size(&txt);
                         let dl = ui.get_window_draw_list();
-                        dl.add_text([tx0 + (tw - ts[0]) * 0.5, bcy - bh3 * 0.5 - ts[1] - 3.0 * s], [0.90, 0.92, 0.95, 1.0], &txt);
+                        dl.add_text([tx0 + (tw - ts[0]) * 0.5, bcy - bh3 * 0.5 - ts[1] - 4.0 * s], TEXT, &txt);
                         ui.set_window_font_scale(s);
                     }
                 }
-                ui.dummy([cw, hh + 14.0 * s]);
+                ui.dummy([cw, hh + 12.0 * s]);
             }
-            // Keep the flow phase advancing every frame (anim_step above reads, this drives it).
-            advance_flow_phase("skopt_flow_phase");
 
-            // ── SP spent bar (animated) ──
+            // ── SP spent bar (flat solid accent) ──
             {
                 let p = ui.cursor_screen_pos();
                 ui.text_colored(DIM, "Skill points spent");
@@ -5179,15 +5048,11 @@ fn draw_skill_optimizer(ui: &Ui) {
                 let bh2 = 8.0 * s;
                 {
                     let dl = ui.get_window_draw_list();
-                    dl.add_rect([p[0], by], [p[0] + cw, by + bh2], [1.0, 1.0, 1.0, 0.07]).filled(true).rounding(bh2 * 0.5).build();
+                    dl.add_rect([p[0], by], [p[0] + cw, by + bh2], [1.0, 1.0, 1.0, 0.08]).filled(true).rounding(4.0).build();
                     let frac = if res.budget > 0 { (anim_spent / res.budget as f32).clamp(0.0, 1.0) } else { 0.0 };
-                    if frac > 0.02 {
-                        let fw = (cw * frac).max(bh2 * 2.0);
-                        let (gl, gr) = opt_grad_colors();
-                        opt_gradient_pill(&dl, [p[0], by], fw, bh2, bh2 * 0.5, gl, gr);
-                        let hi = crate::theme::accent_hi();
-                        dl.add_circle([p[0] + fw - bh2 * 0.5, by + bh2 * 0.5], bh2 * 0.75, [hi[0], hi[1], hi[2], 0.45]).filled(true).build();
-                        dl.add_circle([p[0] + fw - bh2 * 0.5, by + bh2 * 0.5], bh2 * 0.38, [1.0, 1.0, 1.0, 0.9]).filled(true).build();
+                    if frac > 0.01 {
+                        let fw = (cw * frac).max(bh2);
+                        dl.add_rect([p[0], by], [p[0] + fw, by + bh2], accent()).filled(true).rounding(4.0).build();
                     }
                 }
                 ui.set_cursor_screen_pos([p[0], by + bh2 + 16.0 * s]);
@@ -5243,14 +5108,14 @@ fn draw_skill_optimizer(ui: &Ui) {
                 rows.sort_by_key(|(it, _)| (crate::skill_advisor::skill_disp_order(it.skill_id), it.skill_id));
                 let uniques = adv::offered_uniques();
                 if rows.is_empty() && uniques.is_empty() {
-                    ui.text_colored(WARN, "No purchasable skills for these filters.");
+                    ui.text_colored(WARN, "No purchasable skills for these filters");
                 } else {
                     let note = format!(
-                        "\u{00b7}  {} BUYS OF {}  \u{00b7}  SHOP ORDER",
+                        "\u{00b7}  {} of {} buys  \u{00b7}  shop order",
                         res.selected.len(),
                         res.pool_size
                     );
-                    section_header("S K I L L S", crate::theme::accent(), &note);
+                    section_header("Skills", TEXT, &note);
                     // Legend so the dimming reads as intentional, not broken.
                     ui.set_window_font_scale(s * 0.78);
                     ui.text_colored(
@@ -5275,12 +5140,12 @@ fn draw_skill_optimizer(ui: &Ui) {
                 }
             });
 
-            // ── Footer: APPLY OPTIMAL + decide hint + automation status ──
+            // ── Footer: Apply optimal + decide hint + automation status ──
             {
-                ui.dummy([0.0, 6.0 * s]);
+                ui.dummy([0.0, 8.0 * s]);
                 let p = ui.cursor_screen_pos();
                 let btn_w = cw * 0.62;
-                let btn_h = 48.0 * s;
+                let btn_h = 40.0 * s;
                 let clicked = {
                     ui.set_cursor_screen_pos(p);
                     ui.invisible_button("##skapply", [btn_w, btn_h])
@@ -5288,29 +5153,15 @@ fn draw_skill_optimizer(ui: &Ui) {
                 let hov = ui.is_item_hovered();
                 {
                     let dl = ui.get_window_draw_list();
-                    let (l, r) = opt_grad_colors();
-                    let boost = if hov { 0.10 } else { 0.0 };
-                    let li = [(l[0] + boost).min(1.0), (l[1] + boost).min(1.0), (l[2] + boost).min(1.0), 1.0];
-                    let ri = [(r[0] + boost).min(1.0), (r[1] + boost).min(1.0), (r[2] + boost).min(1.0), 1.0];
-                    opt_gradient_pill(&dl, p, btn_w, btn_h, 14.0 * s, li, ri);
-                    // Vertical sheen: lighter top half fading out — reads as a lit pill, not a flat bar.
-                    let rr = 14.0 * s;
-                    dl.add_rect_filled_multicolor(
-                        [p[0] + rr, p[1] + 1.0],
-                        [p[0] + btn_w - rr, p[1] + btn_h * 0.48],
-                        [1.0, 1.0, 1.0, 0.20],
-                        [1.0, 1.0, 1.0, 0.20],
-                        [1.0, 1.0, 1.0, 0.0],
-                        [1.0, 1.0, 1.0, 0.0],
-                    );
-                    dl.add_rect(p, [p[0] + btn_w, p[1] + btn_h], [1.0, 1.0, 1.0, 0.22])
-                        .rounding(14.0 * s)
-                        .thickness(1.0)
+                    let fill = if hov { accent_hi() } else { accent() };
+                    dl.add_rect(p, [p[0] + btn_w, p[1] + btn_h], fill)
+                        .filled(true)
+                        .rounding(8.0 * s)
                         .build();
                 }
                 {
                     let _t = opt_semibold(ui, true);
-                    let label = "A P P L Y   O P T I M A L";
+                    let label = "Apply optimal";
                     let ts = ui.calc_text_size(label);
                     let dl = ui.get_window_draw_list();
                     dl.add_text(
@@ -5404,18 +5255,18 @@ fn draw_skill_optimizer(ui: &Ui) {
 #[cfg(feature = "freecam")]
 fn defeat_label(d: i32) -> Option<&'static str> {
     match d {
-        2 => Some("LOSING"),
-        3 => Some("STYLE CONGESTION"),
-        4 => Some("KAKARI"),
-        5 => Some("GUTS GIVING OUT"),
-        6 => Some("OUT OF STAMINA"),
-        7 | 8 => Some("SPURT FAILED"),
-        9 => Some("SKILL-STARVED"),
-        10 => Some("BOXED IN"),
-        11 => Some("OUTPACED"),
-        12 => Some("WRONG DISTANCE"),
-        13 => Some("WRONG SURFACE"),
-        14 => Some("LOW MOTIVATION"),
+        2 => Some("Losing"),
+        3 => Some("Style congestion"),
+        4 => Some("Kakari"),
+        5 => Some("Guts giving out"),
+        6 => Some("Out of stamina"),
+        7 | 8 => Some("Spurt failed"),
+        9 => Some("Skill-starved"),
+        10 => Some("Boxed in"),
+        11 => Some("Outpaced"),
+        12 => Some("Wrong distance"),
+        13 => Some("Wrong surface"),
+        14 => Some("Low motivation"),
         _ => None, // 0 Null, 1 Win
     }
 }
@@ -5424,10 +5275,10 @@ fn defeat_label(d: i32) -> Option<&'static str> {
 #[cfg(feature = "freecam")]
 fn keep_label(m: i32) -> Option<&'static str> {
     match m {
-        1 => Some("SPEED-UP"),
-        2 => Some("OVERTAKE"),
-        3 => Some("PACE-UP"),
-        4 => Some("PACE-DOWN"),
+        1 => Some("Speed-up"),
+        2 => Some("Overtake"),
+        3 => Some("Pace-up"),
+        4 => Some("Pace-down"),
         _ => None,
     }
 }
@@ -5510,7 +5361,7 @@ fn draw_follow_marker(ui: &Ui) {
     let r = [x + s, y - s * 1.45];
     let dl = ui.get_background_draw_list();
     dl.add_triangle(tip, l, r, GOLD).filled(true).build();
-    dl.add_triangle(tip, l, r, [0.05, 0.04, 0.08, 0.95]).thickness(1.5).build();
+    dl.add_triangle(tip, l, r, [0.05, 0.06, 0.06, 0.95]).thickness(1.5).build();
 }
 
 /// Auto-triggered "battle" lower-third — a broadcast callout centred near the bottom of the
@@ -5560,7 +5411,7 @@ fn draw_battle_callout(ui: &Ui) {
             ui.set_window_font_scale(scale);
             let w = ui.window_size()[0];
             // header: badge + gap + closing rate
-            grade_badge(ui, if photo { "PHOTO FINISH" } else { "FIGHT" }, if photo { GOLD } else { PINK });
+            grade_badge(ui, if photo { "Photo finish" } else { "Fight" }, if photo { GOLD } else { PINK });
             ui.same_line();
             ui.text_colored(DIM, &format!("{:.1} m apart", tv.gap));
             let closing = f.speed - rival.speed; // >0 = the followed Uma is closing / pulling away
@@ -5652,28 +5503,28 @@ fn draw_timing_tower(ui: &Ui, x: f32, y: f32) {
             let c_int = 176.0 * scale + tshift;
             let c_bar = 252.0 * scale + tshift; // wide enough that the leader's "LEADER" never reaches the bar
             let bar_w = 56.0 * scale;
-            let rowh = 19.0 * scale;
+            let rowh = 20.0 * scale;
             let row_w = c_bar + bar_w + 4.0;
-            let chh = 15.0 * scale;
+            let chh = 16.0 * scale;
             let th = ui.calc_text_size("0")[1]; // line height (already font-scaled)
 
-            // ── header: race phase + distance covered + a thin progress bar (F1 "LAP x/y" slot) ──
+            // ── header: race phase + distance covered + a thin progress bar ──
             let course = crate::race::course_distance() as f32;
             let leader_dist = rows.first().map(|r| r.dist).unwrap_or(0.0);
             let progress = if course > 0.0 { (leader_dist / course).clamp(0.0, 1.0) } else { 0.0 };
             let remaining = (course - leader_dist).max(0.0);
             let phase = if course <= 0.0 {
-                "ORDER"
+                "Order"
             } else if remaining <= 600.0 {
-                "FINAL 3F"
+                "Final 3F"
             } else if progress < 0.166 {
-                "START"
+                "Start"
             } else if progress < 0.666 {
-                "MIDDLE"
+                "Middle"
             } else if progress < 0.833 {
-                "END"
+                "End"
             } else {
-                "LAST SPURT"
+                "Last spurt"
             };
             panel_title(ui, phase);
             if course > 0.0 {
@@ -5686,10 +5537,10 @@ fn draw_timing_tower(ui: &Ui, x: f32, y: f32) {
                 let dl = ui.get_window_draw_list();
                 dl.add_rect([gp[0], by], [gp[0] + row_w, by + 3.0 * scale], TRACK_BG).filled(true).rounding(2.0).build();
                 if progress > 0.0 {
-                    dl.add_rect([gp[0], by], [gp[0] + row_w * progress, by + 3.0 * scale], grad_r()).filled(true).rounding(2.0).build();
+                    dl.add_rect([gp[0], by], [gp[0] + row_w * progress, by + 3.0 * scale], accent()).filled(true).rounding(2.0).build();
                 }
             }
-            ui.dummy([row_w, 7.0 * scale]); // progress-bar gap + pins window width so columns never reflow
+            ui.dummy([row_w, 8.0 * scale]); // progress-bar gap + pins window width so columns never reflow
 
             // Rows are positioned by an ANIMATED slot index (eased toward their real order), so a Uma
             // that gains/loses a place SLIDES up/down like an F1 timing tower instead of jumping.
@@ -5743,21 +5594,16 @@ fn draw_timing_tower(ui: &Ui, x: f32, y: f32) {
                     dl.add_rect([p[0], cy], [p[0] + cw, cy + chh], chip_bg).filled(true).rounding(3.0).build();
                     let lab = format!("{}", r.pos);
                     let ts = ui.calc_text_size(&lab);
-                    dl.add_text([p[0] + (cw - ts[0]) * 0.5, cy + (chh - ts[1]) * 0.5], [0.07, 0.05, 0.10, 1.0], &lab);
+                    dl.add_text([p[0] + (cw - ts[0]) * 0.5, cy + (chh - ts[1]) * 0.5], [0.06, 0.07, 0.07, 1.0], &lab);
                     let sx = p[0] + cw + 3.0 * scale;
                     dl.add_rect([sx, cy], [sx + style_w, cy + chh], style_color(r.style)).filled(true).rounding(1.5).build();
                 }
-                // State tag (computed FIRST so the name reserves room for it and never overlaps the
-                // trainer column / interval). One compact coloured label. (Trend is shown by the chip.)
-                // Only the EXCEPTIONAL per-Uma states tag here. SPURT is omitted: in the final 3F every
-                // Uma spurts (the header already says FINAL 3F), so a per-row SPURT chip is just noise
-                // and used to squeeze the names. FADING (gassed) is what distinguishes the non-spurters.
                 let tag = if r.exhausted {
-                    Some(("FADING", BAD))
+                    Some(("Fading", BAD))
                 } else if r.blocked {
-                    Some(("BLOCKED", WARN))
+                    Some(("Blocked", WARN))
                 } else if r.fight {
-                    Some(("FIGHT", PINK))
+                    Some(("Fight", PINK))
                 } else {
                     None
                 };
@@ -5792,15 +5638,15 @@ fn draw_timing_tower(ui: &Ui, x: f32, y: f32) {
                     let tx0 = p[0] + c_trainer + 11.0 * scale;
                     let tnm = ellipsize(ui, &r.trainer, (p[0] + c_int - tx0 - 4.0).max(24.0));
                     ui.set_cursor_screen_pos([tx0, ty]);
-                    ui.text_colored([0.74, 0.72, 0.84, 1.0], &tnm);
+                    ui.text_colored([0.72, 0.75, 0.75, 1.0], &tnm);
                 }
                 // interval as a TIME gap (F1-style): metres behind ahead / this Uma's speed.
                 ui.set_cursor_screen_pos([p[0] + c_int, ty]);
                 if r.pos == 1 {
-                    val(ui, GOLD, "LEADER");
+                    val(ui, GOLD, "Leader");
                 } else {
                     let tgap = r.interval / r.speed.max(1.0);
-                    ui.text_colored([0.85, 0.85, 0.90, 1.0], &format!("+{:.1}s", tgap));
+                    ui.text_colored([0.85, 0.87, 0.87, 1.0], &format!("+{:.1}s", tgap));
                 }
                 // stamina micro-bar (vertically centred)
                 ui.set_cursor_screen_pos([p[0] + c_bar, p[1] + (rowh - 12.0 * scale) * 0.5]);
@@ -5809,8 +5655,8 @@ fn draw_timing_tower(ui: &Ui, x: f32, y: f32) {
             }
             // reserve the full rows height so the window auto-sizes and the hint sits below the rows
             ui.set_cursor_screen_pos([base[0], base[1] + rows.len() as f32 * rowh]);
-            ui.dummy([0.0, 2.0]);
-            ui.text_colored(DIM, "click a row to follow that Uma");
+            ui.dummy([0.0, 4.0]);
+            ui.text_colored(DIM, "Click a row to follow");
             persist_window(ui, "tower");
         });
 }
@@ -5866,7 +5712,7 @@ fn draw_freecam_telemetry(ui: &Ui, x: f32, y: f32, cond: Condition) {
                 ui.same_line_with_pos(c_val);
                 val(ui, BLUE, &format!("{:.1} m/s", speed));
             };
-            panel_title(ui, "LIVE TELEMETRY");
+            panel_title(ui, "Live telemetry");
             // Race header: "Hanshin 1600m Mile"
             let header = crate::race::race_header();
             if !header.is_empty() {
@@ -5881,7 +5727,7 @@ fn draw_freecam_telemetry(ui: &Ui, x: f32, y: f32, cond: Condition) {
             }
             ui.dummy([0.0, 4.0]);
 
-            // ── followed Uma ── portrait + name + rank + SPURT badge
+            // ── followed Uma ── portrait + name + rank + spurt badge
             if show_portrait {
                 if let Some(tex) = uma_icon_tex(tv.chara_id) {
                     imgui::Image::new(tex, [42.0 * scale, 42.0 * scale]).build(ui);
@@ -5893,8 +5739,6 @@ fn draw_freecam_telemetry(ui: &Ui, x: f32, y: f32, cond: Condition) {
             ui.text_colored(GOLD, &tv.followed_name);
             ui.same_line();
             val(ui, accent(), &format!("P{}/{}", f.order.max(1), tv.field_size));
-            // Position trend since last frame (order falls as you move up). No glyphs (body font
-            // lacks ▲/▼) — colored "+n / -n" of places gained/lost.
             if f.prev_order > 0 {
                 let gained = f.prev_order - f.order;
                 if gained != 0 {
@@ -5903,56 +5747,51 @@ fn draw_freecam_telemetry(ui: &Ui, x: f32, y: f32, cond: Condition) {
                 }
             }
             if f.spurt {
-                // Single spurt badge, coloured by the sustainability outlook.
                 ui.same_line();
                 let so = crate::race_director::spurt_outlook();
                 if so & 12 != 0 {
-                    val(ui, BAD, "SPURT \u{00b7} WON'T LAST");
+                    val(ui, BAD, "Spurt \u{00b7} low");
                 } else if so & 3 != 0 {
-                    val(ui, GOOD, "SPURT OK");
+                    val(ui, GOOD, "Spurt OK");
                 } else {
-                    val(ui, PINK, "SPURT");
+                    val(ui, PINK, "Spurt");
                 }
             }
             if f.exhausted {
                 ui.same_line();
-                val(ui, BAD, "EXHAUSTED");
+                val(ui, BAD, "Exhausted");
             }
-            // Live race-state badges (read straight from HorseRaceInfo each frame).
             if f.late_start {
                 ui.same_line();
-                val(ui, WARN, "LATE START");
+                val(ui, WARN, "Late start");
             }
             if f.blocked {
                 ui.same_line();
-                val(ui, BAD, "BLOCKED");
+                val(ui, BAD, "Blocked");
             }
             if f.fight {
                 ui.same_line();
-                val(ui, PINK, "FIGHT");
+                val(ui, PINK, "Fight");
             }
             if f.leading {
                 ui.same_line();
-                val(ui, GOLD, "LEAD BATTLE");
+                val(ui, GOLD, "Lead battle");
             }
-            // Why she can't win (DefeatType) — only once the game has decided a reason.
             if let Some(lbl) = defeat_label(f.defeat) {
                 ui.same_line();
                 val(ui, WARN, lbl);
             }
-            // Live AI states: kakari (burning stamina), down-slope accel (free speed), position-keep.
             let fs = crate::race_director::follow_state();
             if fs.kakari {
                 ui.same_line();
-                val(ui, WARN, "KAKARI");
+                val(ui, WARN, "Kakari");
             }
             if fs.downhill {
                 ui.same_line();
-                val(ui, GOOD, "DOWNHILL");
+                val(ui, GOOD, "Downhill");
             }
             if let Some(k) = keep_label(fs.keep_mode) {
                 ui.same_line();
-                // PaseDown = conserving stamina (good); the rest are neutral tactical states.
                 val(ui, if fs.keep_mode == 4 { GOOD } else { accent() }, k);
             }
             let fr = sta(f.hp, f.max_hp);
@@ -5966,9 +5805,9 @@ fn draw_freecam_telemetry(ui: &Ui, x: f32, y: f32, cond: Condition) {
             };
             ui.text_colored(DIM, &prog);
 
-            // ── pace trace (rolling speed sparkline) + final-3-furlong (上がり3F) marker ──
+            // ── pace trace (rolling speed sparkline) + final-3-furlong marker ──
             if crate::settings::tele_pace() {
-                ui.dummy([0.0, 2.0]);
+                ui.dummy([0.0, 4.0]);
                 let trace = crate::race_director::speed_trace();
                 ui.text_colored(DIM, "Pace");
                 ui.same_line_with_pos(c_bar);
@@ -5987,15 +5826,14 @@ fn draw_freecam_telemetry(ui: &Ui, x: f32, y: f32, cond: Condition) {
                         ui.text_colored(WARN, &format!("min  {mn:.1} m/s"));
                     });
                 }
-                // Final-3-furlong (上がり3F) marker — AFTER the sparkline so it never clips it.
                 let remaining = if course > 0 { (course as f32 - f.distance).max(0.0) } else { -1.0 };
                 if remaining >= 0.0 && remaining <= 600.0 {
                     ui.same_line();
-                    val(ui, PINK, &format!("LAST 3F {remaining:.0}m"));
+                    val(ui, PINK, &format!("Last 3F {remaining:.0}m"));
                 }
             }
 
-            ui.dummy([0.0, 6.0]);
+            ui.dummy([0.0, 8.0]);
 
             // ── rival comparison (no ▲/▼ glyphs — the body font lacks them) ──
             if show_rival {
@@ -6012,7 +5850,7 @@ fn draw_freecam_telemetry(ui: &Ui, x: f32, y: f32, cond: Condition) {
                     row(ui, "Rival", rr, r.speed);
 
                     // deltas (us − rival)
-                    ui.dummy([0.0, 3.0]);
+                    ui.dummy([0.0, 4.0]);
                     let dspd = f.speed - r.speed;
                     let dsta = (fr - rr) * 100.0;
                     let dcol = |v: f32| if v >= 0.0 { GOOD } else { BAD };
@@ -6031,8 +5869,8 @@ fn draw_freecam_telemetry(ui: &Ui, x: f32, y: f32, cond: Condition) {
                 let active = crate::race_director::active_skills();
                 if !active.is_empty() {
                     let names = crate::race_director::skill_feed();
-                    ui.dummy([0.0, 5.0]);
-                    ui.text_colored(GOLD, "ACTIVE NOW");
+                    ui.dummy([0.0, 8.0]);
+                    ui.text_colored(GOLD, "Active now");
                     for a in &active {
                         let ccol = skill_cat_color(a.category, a.debuff);
                         if let Some(tex) = skill_icon_tex(a.id) {
@@ -6052,8 +5890,8 @@ fn draw_freecam_telemetry(ui: &Ui, x: f32, y: f32, cond: Condition) {
             // ── skill activation feed (selected Uma only) — BOUNDED so it can't grow off-screen ──
             let feed = crate::race_director::skill_feed();
             if show_skills && !feed.is_empty() {
-                ui.dummy([0.0, 5.0]);
-                ui.text_colored(GOLD, &format!("SKILLS ({})", feed.len()));
+                ui.dummy([0.0, 8.0]);
+                ui.text_colored(GOLD, &format!("Skills ({})", feed.len()));
                 // only the most recent few — the window never blocks the race view again
                 const TELE_FEED_MAX: usize = 8;
                 let start = feed.len().saturating_sub(TELE_FEED_MAX);
@@ -6093,8 +5931,8 @@ fn draw_freecam_telemetry(ui: &Ui, x: f32, y: f32, cond: Condition) {
             let mut wr = if crate::settings::tele_winprob() { crate::race_director::field_rows() } else { Vec::new() };
             if wr.len() >= 2 {
                 wr.sort_by(|a, b| b.win.partial_cmp(&a.win).unwrap_or(std::cmp::Ordering::Equal));
-                ui.dummy([0.0, 6.0]);
-                panel_title(ui, "WIN %");
+                ui.dummy([0.0, 8.0]);
+                panel_title(ui, "Win %");
                 // Dedicated columns (absolute, like the timing tower) so the name never collides
                 // with the bar: [chip] name ............ [====bar====]%.
                 let c_winbar = 150.0 * scale;

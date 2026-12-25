@@ -88,6 +88,9 @@ pub struct Settings {
     // (DLL re-uploaded without a version bump) can diff against it and show only the new lines.
     #[serde(default)]
     pub update_seen_changelog: String,
+    // Runtime dev mode: when enabled, automatic and manual update checks are skipped.
+    #[serde(default)]
+    pub dev_mode: bool,
     // Uncap the character cloth/hair (spring-bone) physics update rate (cosmetic).
     #[serde(default)]
     pub cyspring_uncap: bool,
@@ -272,6 +275,7 @@ impl Default for Settings {
             seen_hint: false,
             update_skip: String::new(),
             update_seen_changelog: String::new(),
+            dev_mode: false,
             cyspring_uncap: false,
             gfx_quality: false,
             gfx_extras: false,
@@ -449,6 +453,17 @@ pub fn set_update_seen_changelog(notes: &str) {
             c.update_seen_changelog = notes.to_string();
             write_file(&c);
         }
+    }
+}
+
+/// Runtime dev mode: ignore automatic and manual update checks.
+pub fn dev_mode() -> bool {
+    cache().lock().map(|c| c.dev_mode).unwrap_or(false)
+}
+pub fn set_dev_mode(on: bool) {
+    if let Ok(mut c) = cache().lock() {
+        c.dev_mode = on;
+        write_file(&c);
     }
 }
 
@@ -1055,5 +1070,16 @@ mod tests {
             rx.recv_timeout(std::time::Duration::from_secs(5)).is_ok(),
             "save_current deadlocked: something it calls re-enters the settings mutex"
         );
+    }
+
+    #[test]
+    fn dev_mode_defaults_false_and_roundtrips() {
+        let s: Settings = serde_json::from_str("{}").expect("empty JSON deserializes");
+        assert!(!s.dev_mode);
+        let mut s2 = s;
+        s2.dev_mode = true;
+        let json = serde_json::to_string(&s2).expect("serialize");
+        let back: Settings = serde_json::from_str(&json).expect("deserialize");
+        assert!(back.dev_mode);
     }
 }
