@@ -26,6 +26,25 @@ fn log(msg: &str) {
     crate::tools::log(msg);
 }
 
+fn has_unity_window() -> bool {
+    use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowThreadProcessId};
+    let cls: Vec<u16> = "UnityWndClass\0".encode_utf16().collect();
+    let me = unsafe { GetCurrentProcessId() };
+    let mut hwnd = std::ptr::null_mut();
+    loop {
+        hwnd = unsafe { FindWindowExW(std::ptr::null_mut(), hwnd, cls.as_ptr(), std::ptr::null()) };
+        if hwnd.is_null() {
+            return false;
+        }
+        let mut pid: u32 = 0;
+        unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+        if pid == me {
+            return true;
+        }
+    }
+}
+
 /// Spawn the native engine thread. hudhook re-invokes `new_with_engine()` (→ this) EVERY time it
 /// rebuilds the render loop on a D3D swapchain reset (window resize / display-mode change), so this
 /// can be called dozens of times per process. Boot must run ONCE: the IL2CPP hooks it installs live
@@ -68,7 +87,22 @@ pub fn spawn() {
         }
         log("step2: exports resolved");
 
-        // 3) Wait for the IL2CPP domain to exist (domain_get = no alloc, safe).
+        // 2b) Wait for Unity's own window in this process before touching IL2CPP at all.
+        // Calling il2cpp_domain_get() before Unity calls il2cpp_init() can fault or initialize
+        // Boehm GC without GC_allow_register_threads(), crashing later on thread_attach.
+        let mut wwait: u64 = 0;
+        while !has_unity_window() {
+            std::thread::sleep(Duration::from_millis(100));
+            wwait += 100;
+            if wwait >= 60_000 {
+                log("step2b: TIMEOUT waiting for UnityWndClass window");
+                return;
+            }
+        }
+        log(&format!("step2b: Unity window ready ({wwait}ms)"));
+        std::thread::sleep(Duration::from_millis(1000));
+
+        // 3) Wait for the IL2CPP domain to exist (domain_get = no alloc, safe once Unity window is up).
         ipc::set_status("waiting for IL2CPP runtime…");
         let mut rwait: u64 = 0;
         while il2cpp::domain().is_null() {
@@ -99,6 +133,7 @@ pub fn spawn() {
             cwait += 250;
             if cwait > 60_000 {
                 log("step4: TIMEOUT classes");
+                il2cpp::detach_thread(heaven_thread);
                 return;
             }
         }
