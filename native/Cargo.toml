@@ -90,7 +90,7 @@ cbc = { version = "0.1", features = ["alloc"] }
 opt-level = 3
 lto = true
 codegen-units = 1
-panic = "abort"
+panic = "unwind"
 strip = true
 
 [patch.crates-io]

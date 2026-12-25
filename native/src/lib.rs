@@ -84,6 +84,7 @@ mod jp_idle;
 // (trimmed to model-relevant fields, auth tokens stripped). Fed from response_hook.
 mod career_log;
 mod selfupdate;
+mod seh;
 mod settings;
 mod skill_advisor;
 mod ttplay;

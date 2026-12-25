@@ -162,6 +162,7 @@ unsafe extern "C" fn on_set_resolution(w: i32, h: i32, mode: i32, refresh: *cons
         _ => mode,
     };
     orig(w, h, m, refresh);
+    crate::crashlog::crumb(0);
 }
 
 // NOTE: render scale (#1) was implemented by hooking `Gallop.Screen.get_Width/get_Height`, but

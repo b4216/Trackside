@@ -63,6 +63,10 @@ type FnClassGetNestedTypes = unsafe extern "C" fn(Class, *mut *mut c_void) -> Cl
 type FnArrayNew = unsafe extern "C" fn(Class, usize) -> Object;
 // GC write barrier: store `value` into `*field` of managed object `obj` (keeps the ref reachable).
 type FnGcWbarrierSetField = unsafe extern "C" fn(Object, *mut *mut c_void, *mut c_void);
+// Optional weak GC handle helpers (returns null/0 once collected so recycled heap blocks never look alive).
+type FnGcHandleNewWeakRef = unsafe extern "C" fn(Object, bool) -> u32;
+type FnGcHandleGetTarget = unsafe extern "C" fn(u32) -> Object;
+type FnGcHandleFree = unsafe extern "C" fn(u32);
 
 /// Resolved bundle of the IL2CPP exports we use. Built once in `init`.
 struct Api {
@@ -95,6 +99,9 @@ struct Api {
     class_get_nested_types: FnClassGetNestedTypes,
     array_new: FnArrayNew,
     gc_wbarrier_set_field: FnGcWbarrierSetField,
+    gchandle_new_weakref: Option<FnGcHandleNewWeakRef>,
+    gchandle_get_target: Option<FnGcHandleGetTarget>,
+    gchandle_free: Option<FnGcHandleFree>,
 }
 // SAFETY: the resolved code lives for the process lifetime; pointers are read-only.
 unsafe impl Send for Api {}
@@ -171,6 +178,9 @@ pub fn init() -> Result<(), &'static str> {
             class_get_nested_types: load!(m, "il2cpp_class_get_nested_types"),
             array_new: load!(m, "il2cpp_array_new"),
             gc_wbarrier_set_field: load!(m, "il2cpp_gc_wbarrier_set_field"),
+            gchandle_new_weakref: resolve(m, b"il2cpp_gchandle_new_weakref\0"),
+            gchandle_get_target: resolve(m, b"il2cpp_gchandle_get_target\0"),
+            gchandle_free: resolve(m, b"il2cpp_gchandle_free\0"),
         }
     };
     let _ = API.set(api);
@@ -185,6 +195,60 @@ fn api() -> &'static Api {
 /// that may run before the runtime is up — they must bail instead of panicking in `api()`.
 pub fn ready() -> bool {
     API.get().is_some()
+}
+
+/// Allocate a weak GC handle for `obj` (returns 0 if null or unavailable).
+pub fn weak_new(obj: Object) -> u32 {
+    if obj.is_null() {
+        return 0;
+    }
+    let Some(a) = API.get() else { return 0 };
+    let Some(f) = a.gchandle_new_weakref else { return 0 };
+    unsafe { f(obj, false) }
+}
+
+/// Dereference a weak GC handle. Returns null if the handle is 0 or the target was collected.
+pub fn weak_get(handle: u32) -> Object {
+    if handle == 0 {
+        return std::ptr::null_mut();
+    }
+    let Some(a) = API.get() else {
+        return std::ptr::null_mut();
+    };
+    let Some(f) = a.gchandle_get_target else {
+        return std::ptr::null_mut();
+    };
+    unsafe { f(handle) }
+}
+
+/// Free a weak GC handle if non-zero.
+pub fn weak_free(handle: u32) {
+    if handle == 0 {
+        return;
+    }
+    let Some(a) = API.get() else { return };
+    let Some(f) = a.gchandle_free else { return };
+    unsafe { f(handle) }
+}
+
+/// Replace the weak GC handle stored in `slot` with a new handle for `obj` (or 0 if null).
+pub fn weak_replace(slot: &std::sync::atomic::AtomicU32, obj: Object) {
+    let next = weak_new(obj);
+    let prev = slot.swap(next, Ordering::Relaxed);
+    if prev != 0 {
+        weak_free(prev);
+    }
+}
+
+/// True if this IL2CPP build exports the weak GC handle API.
+pub fn has_weak_handles() -> bool {
+    API.get()
+        .map(|a| {
+            a.gchandle_new_weakref.is_some()
+                && a.gchandle_get_target.is_some()
+                && a.gchandle_free.is_some()
+        })
+        .unwrap_or(false)
 }
 
 // ── High-level helpers ──────────────────────────────────────────────────────

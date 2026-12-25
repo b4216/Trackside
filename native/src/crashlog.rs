@@ -693,6 +693,31 @@ unsafe fn module_for(addr: usize) -> (String, usize) {
 
 unsafe extern "system" fn handler(info: *const ExceptionPointers) -> i32 {
     const CONTINUE_SEARCH: i32 = 0; // let Windows / WER crash normally after we log
+    const MAX_CRASH_RECORDS: u32 = 8;
+    static IN_HANDLER: AtomicBool = AtomicBool::new(false);
+    static CRASH_COUNT: AtomicU32 = AtomicU32::new(0);
+
+    if IN_HANDLER.swap(true, Ordering::SeqCst) {
+        return CONTINUE_SEARCH;
+    }
+    struct Guard;
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            IN_HANDLER.store(false, Ordering::SeqCst);
+        }
+    }
+    let _guard = Guard;
+
+    let n_rec = CRASH_COUNT.fetch_add(1, Ordering::Relaxed);
+    if n_rec >= MAX_CRASH_RECORDS {
+        let prev = PREV_FILTER.load(Ordering::Relaxed);
+        if prev != 0 {
+            let f: unsafe extern "system" fn(*const ExceptionPointers) -> i32 = std::mem::transmute(prev);
+            return f(info);
+        }
+        return CONTINUE_SEARCH;
+    }
+
     if info.is_null() {
         return CONTINUE_SEARCH;
     }

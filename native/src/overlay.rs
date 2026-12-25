@@ -866,6 +866,14 @@ impl ImguiRenderLoop for HeavenOverlay {
     }
 
     fn render(&mut self, ui: &mut Ui) {
+        crate::seh::guard_void("overlay::render", || {
+            self.render_inner(ui);
+        });
+    }
+}
+
+impl HeavenOverlay {
+    fn render_inner(&mut self, ui: &mut Ui) {
         crate::crashlog::frame_tick();
         // Diagnostic: detect the inter-frame gap (main-thread stalls) now, and measure Heaven's own
         // render cost when this scope drops at the end of the frame.

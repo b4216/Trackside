@@ -340,6 +340,56 @@ static AUTO_V_BITS: AtomicU32 = AtomicU32::new(0);
 static GAUGE_INST: AtomicUsize = AtomicUsize::new(0);
 static HEADER_INST: AtomicUsize = AtomicUsize::new(0);
 static UI_MGR_INST: AtomicUsize = AtomicUsize::new(0);
+static GAUGE_HANDLE: AtomicU32 = AtomicU32::new(0);
+static HEADER_HANDLE: AtomicU32 = AtomicU32::new(0);
+static UI_MGR_HANDLE: AtomicU32 = AtomicU32::new(0);
+
+#[inline]
+fn store_weak(handle_slot: &AtomicU32, ptr_slot: &AtomicUsize, obj: *mut c_void) {
+    if obj.is_null() {
+        clear_weak(handle_slot, ptr_slot);
+        return;
+    }
+    let cur_h = handle_slot.load(Ordering::Relaxed);
+    let cur_p = ptr_slot.load(Ordering::Relaxed);
+    if il2cpp::has_weak_handles() {
+        if cur_p == obj as usize && cur_h != 0 && il2cpp::weak_get(cur_h) == obj {
+            return;
+        }
+        il2cpp::weak_replace(handle_slot, obj);
+    }
+    ptr_slot.store(obj as usize, Ordering::Relaxed);
+}
+
+#[inline]
+fn load_weak(handle_slot: &AtomicU32, ptr_slot: &AtomicUsize) -> *mut c_void {
+    if il2cpp::has_weak_handles() {
+        let h = handle_slot.load(Ordering::Relaxed);
+        if h == 0 {
+            return std::ptr::null_mut();
+        }
+        let obj = il2cpp::weak_get(h);
+        if obj.is_null() {
+            clear_weak(handle_slot, ptr_slot);
+        }
+        obj
+    } else {
+        ptr_slot.load(Ordering::Relaxed) as *mut c_void
+    }
+}
+
+#[inline]
+fn clear_weak(handle_slot: &AtomicU32, ptr_slot: &AtomicUsize) {
+    if il2cpp::has_weak_handles() {
+        let prev = handle_slot.swap(0, Ordering::Relaxed);
+        if prev != 0 {
+            il2cpp::weak_free(prev);
+        }
+    } else {
+        handle_slot.store(0, Ordering::Relaxed);
+    }
+    ptr_slot.store(0, Ordering::Relaxed);
+}
 
 pub fn active() -> bool {
     GAUGE_LIVE.load(Ordering::Relaxed)
@@ -401,6 +451,9 @@ static NATIVE_IS_TC: AtomicBool = AtomicBool::new(false);
 static NATIVE_HEADER: AtomicUsize = AtomicUsize::new(0);
 static NATIVE_GO: AtomicUsize = AtomicUsize::new(0);
 static NATIVE_TF: AtomicUsize = AtomicUsize::new(0);
+static NATIVE_HEADER_H: AtomicU32 = AtomicU32::new(0);
+static NATIVE_GO_H: AtomicU32 = AtomicU32::new(0);
+static NATIVE_TF_H: AtomicU32 = AtomicU32::new(0);
 // [0..8] = pure white outline clones, [8] = rich-text foreground clone.
 static NATIVE_TEXTS: [AtomicUsize; 9] = [
     AtomicUsize::new(0),
@@ -412,6 +465,17 @@ static NATIVE_TEXTS: [AtomicUsize; 9] = [
     AtomicUsize::new(0),
     AtomicUsize::new(0),
     AtomicUsize::new(0),
+];
+static NATIVE_TEXT_HANDLES: [AtomicU32; 9] = [
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
 ];
 static NATIVE_LAST_CUR: AtomicI32 = AtomicI32::new(-1);
 static NATIVE_LAST_MAX: AtomicI32 = AtomicI32::new(-1);
@@ -655,20 +719,22 @@ unsafe extern "C" fn on_setup0(this: *mut c_void, mi: *const c_void) {
         let f: unsafe extern "C" fn(*mut c_void, *const c_void) = std::mem::transmute(t);
         f(this, mi);
     }
-    if !is_hp_gauge(this) {
-        return;
-    }
-    GAUGE_INST.store(this as usize, Ordering::Relaxed);
-    if let Some(is_in) = read_bool_field(this, &OFF_IS_IN) {
-        GAUGE_IN.store(is_in, Ordering::Relaxed);
-    }
-    if let (Some(hp), Some(max_hp)) = (read_i32_field(this, &OFF_HP), read_i32_field(this, &OFF_MAX_HP)) {
-        if max_hp > 0 {
-            if let Ok(mut st) = state().lock() {
-                st.on_setup(hp, max_hp);
+    crate::seh::guard_void("energy::on_setup0", || {
+        if !is_hp_gauge(this) {
+            return;
+        }
+        store_weak(&GAUGE_HANDLE, &GAUGE_INST, this);
+        if let Some(is_in) = read_bool_field(this, &OFF_IS_IN) {
+            GAUGE_IN.store(is_in, Ordering::Relaxed);
+        }
+        if let (Some(hp), Some(max_hp)) = (read_i32_field(this, &OFF_HP), read_i32_field(this, &OFF_MAX_HP)) {
+            if max_hp > 0 {
+                if let Ok(mut st) = state().lock() {
+                    st.on_setup(hp, max_hp);
+                }
             }
         }
-    }
+    });
 }
 
 unsafe extern "C" fn on_setup2(this: *mut c_void, hp: i32, max_hp: i32, mi: *const c_void) {
@@ -677,20 +743,22 @@ unsafe extern "C" fn on_setup2(this: *mut c_void, hp: i32, max_hp: i32, mi: *con
         let f: unsafe extern "C" fn(*mut c_void, i32, i32, *const c_void) = std::mem::transmute(t);
         f(this, hp, max_hp, mi);
     }
-    if !is_hp_gauge(this) {
-        return;
-    }
-    GAUGE_INST.store(this as usize, Ordering::Relaxed);
-    if let Some(is_in) = read_bool_field(this, &OFF_IS_IN) {
-        GAUGE_IN.store(is_in, Ordering::Relaxed);
-    }
-    let cur_hp = read_i32_field(this, &OFF_HP).unwrap_or(hp);
-    let cur_max = read_i32_field(this, &OFF_MAX_HP).filter(|&v| v > 0).unwrap_or(max_hp);
-    if cur_max > 0 {
-        if let Ok(mut st) = state().lock() {
-            st.on_setup(cur_hp, cur_max);
+    crate::seh::guard_void("energy::on_setup2", || {
+        if !is_hp_gauge(this) {
+            return;
         }
-    }
+        store_weak(&GAUGE_HANDLE, &GAUGE_INST, this);
+        if let Some(is_in) = read_bool_field(this, &OFF_IS_IN) {
+            GAUGE_IN.store(is_in, Ordering::Relaxed);
+        }
+        let cur_hp = read_i32_field(this, &OFF_HP).unwrap_or(hp);
+        let cur_max = read_i32_field(this, &OFF_MAX_HP).filter(|&v| v > 0).unwrap_or(max_hp);
+        if cur_max > 0 {
+            if let Ok(mut st) = state().lock() {
+                st.on_setup(cur_hp, cur_max);
+            }
+        }
+    });
 }
 
 unsafe extern "C" fn on_set_value(this: *mut c_void, value: i32, mi: *const c_void) {
@@ -699,19 +767,21 @@ unsafe extern "C" fn on_set_value(this: *mut c_void, value: i32, mi: *const c_vo
         let f: unsafe extern "C" fn(*mut c_void, i32, *const c_void) = std::mem::transmute(t);
         f(this, value, mi);
     }
-    if !is_hp_gauge(this) {
-        return;
-    }
-    GAUGE_INST.store(this as usize, Ordering::Relaxed);
-    let v = read_i32_field(this, &OFF_HP).unwrap_or(value);
-    if let Ok(mut st) = state().lock() {
-        if let Some(m) = read_i32_field(this, &OFF_MAX_HP) {
-            if m > 0 {
-                st.max_hp = m;
-            }
+    crate::seh::guard_void("energy::on_set_value", || {
+        if !is_hp_gauge(this) {
+            return;
         }
-        st.on_set_value(v);
-    }
+        store_weak(&GAUGE_HANDLE, &GAUGE_INST, this);
+        let v = read_i32_field(this, &OFF_HP).unwrap_or(value);
+        if let Ok(mut st) = state().lock() {
+            if let Some(m) = read_i32_field(this, &OFF_MAX_HP) {
+                if m > 0 {
+                    st.max_hp = m;
+                }
+            }
+            st.on_set_value(v);
+        }
+    });
 }
 
 static LAST_LOG_MAIN: AtomicI32 = AtomicI32::new(i32::MIN);
@@ -735,22 +805,24 @@ unsafe extern "C" fn on_preview(this: *mut c_void, before_hp: i32, after_hp: i32
         return;
     }
     PLAY_DEPTH.with(|d| d.set(depth));
-    GAUGE_INST.store(this as usize, Ordering::Relaxed);
-    if before_hp != LAST_LOG_PREV_BEFORE.load(Ordering::Relaxed)
-        || after_hp != LAST_LOG_PREV_AFTER.load(Ordering::Relaxed)
-    {
-        LAST_LOG_PREV_BEFORE.store(before_hp, Ordering::Relaxed);
-        LAST_LOG_PREV_AFTER.store(after_hp, Ordering::Relaxed);
-        crate::tools::debug(&format!("[energy] preview: before={before_hp} after={after_hp}"));
-    }
-    if let Ok(mut st) = state().lock() {
-        if let Some(m) = read_i32_field(this, &OFF_MAX_HP) {
-            if m > 0 {
-                st.max_hp = m;
-            }
+    crate::seh::guard_void("energy::on_preview", || {
+        store_weak(&GAUGE_HANDLE, &GAUGE_INST, this);
+        if before_hp != LAST_LOG_PREV_BEFORE.load(Ordering::Relaxed)
+            || after_hp != LAST_LOG_PREV_AFTER.load(Ordering::Relaxed)
+        {
+            LAST_LOG_PREV_BEFORE.store(before_hp, Ordering::Relaxed);
+            LAST_LOG_PREV_AFTER.store(after_hp, Ordering::Relaxed);
+            crate::tools::debug(&format!("[energy] preview: before={before_hp} after={after_hp}"));
         }
-        st.on_preview(before_hp, after_hp);
-    }
+        if let Ok(mut st) = state().lock() {
+            if let Some(m) = read_i32_field(this, &OFF_MAX_HP) {
+                if m > 0 {
+                    st.max_hp = m;
+                }
+            }
+            st.on_preview(before_hp, after_hp);
+        }
+    });
 }
 
 unsafe extern "C" fn on_play_exec(this: *mut c_void, main: i32, pre: i32, mi: *const c_void) {
@@ -768,16 +840,18 @@ unsafe extern "C" fn on_play_exec(this: *mut c_void, main: i32, pre: i32, mi: *c
         return;
     }
     PLAY_DEPTH.with(|d| d.set(depth));
-    GAUGE_INST.store(this as usize, Ordering::Relaxed);
-    let tempo = crate::ui_tempo::tempo();
-    if let Ok(mut st) = state().lock() {
-        if let Some(m) = read_i32_field(this, &OFF_MAX_HP) {
-            if m > 0 {
-                st.max_hp = m;
+    crate::seh::guard_void("energy::on_play_exec", || {
+        store_weak(&GAUGE_HANDLE, &GAUGE_INST, this);
+        let tempo = crate::ui_tempo::tempo();
+        if let Ok(mut st) = state().lock() {
+            if let Some(m) = read_i32_field(this, &OFF_MAX_HP) {
+                if m > 0 {
+                    st.max_hp = m;
+                }
             }
+            st.on_play_exec(main, pre, Instant::now(), tempo);
         }
-        st.on_play_exec(main, pre, Instant::now(), tempo);
-    }
+    });
 }
 
 unsafe extern "C" fn on_play1(this: *mut c_void, value: i32, mi: *const c_void) {
@@ -803,17 +877,19 @@ unsafe extern "C" fn on_play1(this: *mut c_void, value: i32, mi: *const c_void) 
     }
     PLAY_DEPTH.with(|d| d.set(depth));
     if depth == 0 {
-        GAUGE_INST.store(this as usize, Ordering::Relaxed);
-        let after = read_i32_field(this, &OFF_HP).unwrap_or(value);
-        let tempo = crate::ui_tempo::tempo();
-        if let Ok(mut st) = state().lock() {
-            if let Some(m) = read_i32_field(this, &OFF_MAX_HP) {
-                if m > 0 && m != st.max_hp {
-                    st.on_play_max(m);
+        crate::seh::guard_void("energy::on_play1", || {
+            store_weak(&GAUGE_HANDLE, &GAUGE_INST, this);
+            let after = read_i32_field(this, &OFF_HP).unwrap_or(value);
+            let tempo = crate::ui_tempo::tempo();
+            if let Ok(mut st) = state().lock() {
+                if let Some(m) = read_i32_field(this, &OFF_MAX_HP) {
+                    if m > 0 && m != st.max_hp {
+                        st.on_play_max(m);
+                    }
                 }
+                st.on_play_value(before, after, Instant::now(), tempo);
             }
-            st.on_play_value(before, after, Instant::now(), tempo);
-        }
+        });
     }
 }
 
@@ -856,27 +932,29 @@ unsafe extern "C" fn on_play5(
     }
     PLAY_DEPTH.with(|d| d.set(depth));
     if depth == 0 {
-        GAUGE_INST.store(this as usize, Ordering::Relaxed);
-        let after = read_i32_field(this, &OFF_HP).unwrap_or(main);
-        let tempo = crate::ui_tempo::tempo();
-        if let Ok(mut st) = state().lock() {
-            if let Some(m) = read_i32_field(this, &OFF_MAX_HP) {
-                if m > 0 && m != st.max_hp {
-                    st.on_play_max(m);
+        crate::seh::guard_void("energy::on_play5", || {
+            store_weak(&GAUGE_HANDLE, &GAUGE_INST, this);
+            let after = read_i32_field(this, &OFF_HP).unwrap_or(main);
+            let tempo = crate::ui_tempo::tempo();
+            if let Ok(mut st) = state().lock() {
+                if let Some(m) = read_i32_field(this, &OFF_MAX_HP) {
+                    if m > 0 && m != st.max_hp {
+                        st.on_play_max(m);
+                    }
                 }
+                st.on_play5_values(before, after, main, pre, heal, Instant::now(), tempo);
             }
-            st.on_play5_values(before, after, main, pre, heal, Instant::now(), tempo);
-        }
-        if (pre > 0 || heal > 0)
-            && (main != LAST_LOG_MAIN.load(Ordering::Relaxed)
-                || pre != LAST_LOG_PRE.load(Ordering::Relaxed)
-                || heal != LAST_LOG_HEAL.load(Ordering::Relaxed))
-        {
-            LAST_LOG_MAIN.store(main, Ordering::Relaxed);
-            LAST_LOG_PRE.store(pre, Ordering::Relaxed);
-            LAST_LOG_HEAL.store(heal, Ordering::Relaxed);
-            log(&format!("play5: before={before} after={after} main={main} pre={pre} heal={heal}"));
-        }
+            if (pre > 0 || heal > 0)
+                && (main != LAST_LOG_MAIN.load(Ordering::Relaxed)
+                    || pre != LAST_LOG_PRE.load(Ordering::Relaxed)
+                    || heal != LAST_LOG_HEAL.load(Ordering::Relaxed))
+            {
+                LAST_LOG_MAIN.store(main, Ordering::Relaxed);
+                LAST_LOG_PRE.store(pre, Ordering::Relaxed);
+                LAST_LOG_HEAL.store(heal, Ordering::Relaxed);
+                log(&format!("play5: before={before} after={after} main={main} pre={pre} heal={heal}"));
+            }
+        });
     }
 }
 
@@ -886,16 +964,18 @@ unsafe extern "C" fn on_play_max(this: *mut c_void, value: i32, play_anime: bool
         let f: unsafe extern "C" fn(*mut c_void, i32, bool, *const c_void) = std::mem::transmute(t);
         f(this, value, play_anime, mi);
     }
-    if !is_hp_gauge(this) {
-        return;
-    }
-    GAUGE_INST.store(this as usize, Ordering::Relaxed);
-    let m = read_i32_field(this, &OFF_MAX_HP).filter(|&v| v > 0).unwrap_or(value);
-    if m > 0 {
-        if let Ok(mut st) = state().lock() {
-            st.on_play_max(m);
+    crate::seh::guard_void("energy::on_play_max", || {
+        if !is_hp_gauge(this) {
+            return;
         }
-    }
+        store_weak(&GAUGE_HANDLE, &GAUGE_INST, this);
+        let m = read_i32_field(this, &OFF_MAX_HP).filter(|&v| v > 0).unwrap_or(value);
+        if m > 0 {
+            if let Ok(mut st) = state().lock() {
+                st.on_play_max(m);
+            }
+        }
+    });
 }
 
 unsafe extern "C" fn on_play_in(this: *mut c_void, mi: *const c_void) {
@@ -904,12 +984,14 @@ unsafe extern "C" fn on_play_in(this: *mut c_void, mi: *const c_void) {
         let f: unsafe extern "C" fn(*mut c_void, *const c_void) = std::mem::transmute(t);
         f(this, mi);
     }
-    if !is_hp_gauge(this) {
-        return;
-    }
-    GAUGE_INST.store(this as usize, Ordering::Relaxed);
-    GAUGE_IN.store(true, Ordering::Relaxed);
-    refresh_idle_from_gauge(this);
+    crate::seh::guard_void("energy::on_play_in", || {
+        if !is_hp_gauge(this) {
+            return;
+        }
+        store_weak(&GAUGE_HANDLE, &GAUGE_INST, this);
+        GAUGE_IN.store(true, Ordering::Relaxed);
+        refresh_idle_from_gauge(this);
+    });
 }
 
 unsafe extern "C" fn on_play_in_end(this: *mut c_void, mi: *const c_void) {
@@ -918,12 +1000,14 @@ unsafe extern "C" fn on_play_in_end(this: *mut c_void, mi: *const c_void) {
         let f: unsafe extern "C" fn(*mut c_void, *const c_void) = std::mem::transmute(t);
         f(this, mi);
     }
-    if !is_hp_gauge(this) {
-        return;
-    }
-    GAUGE_INST.store(this as usize, Ordering::Relaxed);
-    GAUGE_IN.store(true, Ordering::Relaxed);
-    refresh_idle_from_gauge(this);
+    crate::seh::guard_void("energy::on_play_in_end", || {
+        if !is_hp_gauge(this) {
+            return;
+        }
+        store_weak(&GAUGE_HANDLE, &GAUGE_INST, this);
+        GAUGE_IN.store(true, Ordering::Relaxed);
+        refresh_idle_from_gauge(this);
+    });
 }
 
 unsafe fn refresh_idle_from_gauge(this: *mut c_void) {
@@ -948,13 +1032,17 @@ unsafe extern "C" fn on_play_out(this: *mut c_void, mi: *const c_void) {
         let f: unsafe extern "C" fn(*mut c_void, *const c_void) = std::mem::transmute(t);
         f(this, mi);
     }
-    if !is_hp_gauge(this) {
-        return;
-    }
-    GAUGE_IN.store(false, Ordering::Relaxed);
-    if let Ok(mut st) = state().lock() {
-        st.clear_preview();
-    }
+    crate::seh::guard_void("energy::on_play_out", || {
+        if !is_hp_gauge(this) {
+            return;
+        }
+        GAUGE_IN.store(false, Ordering::Relaxed);
+        GAUGE_LIVE.store(false, Ordering::Relaxed);
+        set_native_visible(false);
+        if let Ok(mut st) = state().lock() {
+            st.clear_preview();
+        }
+    });
 }
 
 unsafe extern "C" fn on_header_set_visible(this: *mut c_void, visible: bool, mi: *const c_void) {
@@ -963,16 +1051,20 @@ unsafe extern "C" fn on_header_set_visible(this: *mut c_void, visible: bool, mi:
         let f: unsafe extern "C" fn(*mut c_void, bool, *const c_void) = std::mem::transmute(t);
         f(this, visible, mi);
     }
-    if !is_common_header(this) {
-        return;
-    }
-    HEADER_INST.store(this as usize, Ordering::Relaxed);
-    HEADER_VISIBLE.store(visible, Ordering::Relaxed);
-    if !visible {
-        if let Ok(mut st) = state().lock() {
-            st.clear_preview();
+    crate::seh::guard_void("energy::on_header_set_visible", || {
+        if !is_common_header(this) {
+            return;
         }
-    }
+        store_weak(&HEADER_HANDLE, &HEADER_INST, this);
+        HEADER_VISIBLE.store(visible, Ordering::Relaxed);
+        if !visible {
+            GAUGE_LIVE.store(false, Ordering::Relaxed);
+            set_native_visible(false);
+            if let Ok(mut st) = state().lock() {
+                st.clear_preview();
+            }
+        }
+    });
 }
 
 unsafe extern "C" fn on_header_play_in(
@@ -995,11 +1087,13 @@ unsafe extern "C" fn on_header_play_in(
         ) = std::mem::transmute(t);
         f(this, header_title, guide_id, on_open_guide, on_destroy_guide, mi);
     }
-    if !is_common_header(this) {
-        return;
-    }
-    HEADER_INST.store(this as usize, Ordering::Relaxed);
-    HEADER_VISIBLE.store(true, Ordering::Relaxed);
+    crate::seh::guard_void("energy::on_header_play_in", || {
+        if !is_common_header(this) {
+            return;
+        }
+        store_weak(&HEADER_HANDLE, &HEADER_INST, this);
+        HEADER_VISIBLE.store(true, Ordering::Relaxed);
+    });
 }
 
 unsafe extern "C" fn on_header_play_out(
@@ -1013,13 +1107,17 @@ unsafe extern "C" fn on_header_play_out(
         let f: unsafe extern "C" fn(*mut c_void, bool, bool, *const c_void) = std::mem::transmute(t);
         f(this, is_out_title, clear_header_text, mi);
     }
-    if !is_common_header(this) {
-        return;
-    }
-    HEADER_VISIBLE.store(false, Ordering::Relaxed);
-    if let Ok(mut st) = state().lock() {
-        st.clear_preview();
-    }
+    crate::seh::guard_void("energy::on_header_play_out", || {
+        if !is_common_header(this) {
+            return;
+        }
+        HEADER_VISIBLE.store(false, Ordering::Relaxed);
+        GAUGE_LIVE.store(false, Ordering::Relaxed);
+        set_native_visible(false);
+        if let Ok(mut st) = state().lock() {
+            st.clear_preview();
+        }
+    });
 }
 
 // ── Install ─────────────────────────────────────────────────────────────────────
@@ -1239,11 +1337,11 @@ pub fn install() -> String {
 // ── Main-thread poll (called from ui_tempo::update_hook) ────────────────────────
 
 unsafe fn find_ui_manager() -> *mut c_void {
-    let cur = UI_MGR_INST.load(Ordering::Relaxed) as *mut c_void;
+    let cur = load_weak(&UI_MGR_HANDLE, &UI_MGR_INST);
     if !cur.is_null() && is_unity_alive(cur) {
         return cur;
     }
-    UI_MGR_INST.store(0, Ordering::Relaxed);
+    clear_weak(&UI_MGR_HANDLE, &UI_MGR_INST);
     let m_find = M_FIND_OBJECTS_MI.load(Ordering::Relaxed) as il2cpp::Method;
     let k_ui = K_UI_MGR.load(Ordering::Relaxed) as il2cpp::Class;
     if m_find.is_null() || k_ui.is_null() {
@@ -1264,17 +1362,20 @@ unsafe fn find_ui_manager() -> *mut c_void {
     }
     let first = *((arr as *const u8).add(0x20) as *const *mut c_void);
     if !first.is_null() && is_unity_alive(first) {
-        UI_MGR_INST.store(first as usize, Ordering::Relaxed);
+        store_weak(&UI_MGR_HANDLE, &UI_MGR_INST, first);
         return first;
     }
     std::ptr::null_mut()
 }
 
 unsafe fn resolve_bar_world_pos(gauge: *mut c_void) -> Option<Vec3> {
+    if !is_hp_gauge(gauge) || !is_unity_alive(gauge) {
+        return None;
+    }
     // Prefer the main AnProgressBar component transform, then FlashPlayer root, then gauge itself.
     let tf = {
         let bar = read_ptr_field(gauge, &OFF_PROG_BAR_MAIN);
-        let bar_comp = if !bar.is_null() {
+        let bar_comp = if !bar.is_null() && is_unity_alive(bar) {
             call_obj0(bar, &M_BAR_GET_COMP_FN, &M_BAR_GET_COMP_MI)
         } else {
             std::ptr::null_mut()
@@ -1283,7 +1384,7 @@ unsafe fn resolve_bar_world_pos(gauge: *mut c_void) -> Option<Vec3> {
             call_obj0(bar_comp, &M_COMP_GET_TF_FN, &M_COMP_GET_TF_MI)
         } else {
             let flash = read_ptr_field(gauge, &OFF_HP_GAUGE_FLASH);
-            let root = if !flash.is_null() {
+            let root = if !flash.is_null() && is_unity_alive(flash) {
                 call_obj0(flash, &M_FLASH_GET_ROOT_FN, &M_FLASH_GET_ROOT_MI)
             } else {
                 std::ptr::null_mut()
@@ -1312,11 +1413,11 @@ unsafe fn resolve_bar_world_pos(gauge: *mut c_void) -> Option<Vec3> {
 unsafe fn clear_native_refs() {
     NATIVE_ACTIVE.store(false, Ordering::Relaxed);
     NATIVE_IS_TC.store(false, Ordering::Relaxed);
-    NATIVE_HEADER.store(0, Ordering::Relaxed);
-    NATIVE_GO.store(0, Ordering::Relaxed);
-    NATIVE_TF.store(0, Ordering::Relaxed);
-    for slot in &NATIVE_TEXTS {
-        slot.store(0, Ordering::Relaxed);
+    clear_weak(&NATIVE_HEADER_H, &NATIVE_HEADER);
+    clear_weak(&NATIVE_GO_H, &NATIVE_GO);
+    clear_weak(&NATIVE_TF_H, &NATIVE_TF);
+    for i in 0..NATIVE_TEXTS.len() {
+        clear_weak(&NATIVE_TEXT_HANDLES[i], &NATIVE_TEXTS[i]);
     }
     NATIVE_LAST_CUR.store(-1, Ordering::Relaxed);
     NATIVE_LAST_MAX.store(-1, Ordering::Relaxed);
@@ -1359,11 +1460,12 @@ unsafe fn apply_clone_color(text: *mut c_void, color: Color, is_tc: bool) {
 }
 
 unsafe fn set_native_visible(visible: bool) {
-    let hptr = HEADER_INST.load(Ordering::Relaxed) as *mut c_void;
-    if hptr.is_null() || !is_unity_alive(hptr) || NATIVE_HEADER.load(Ordering::Relaxed) != hptr as usize {
+    let hptr = load_weak(&HEADER_HANDLE, &HEADER_INST);
+    let nh = load_weak(&NATIVE_HEADER_H, &NATIVE_HEADER);
+    if hptr.is_null() || !is_common_header(hptr) || !is_unity_alive(hptr) || nh != hptr {
         return;
     }
-    let go = NATIVE_GO.load(Ordering::Relaxed) as *mut c_void;
+    let go = load_weak(&NATIVE_GO_H, &NATIVE_GO);
     if go.is_null() || !is_unity_alive(go) {
         return;
     }
@@ -1452,15 +1554,15 @@ unsafe fn tf_set_parent(child: *mut c_void, parent: *mut c_void, world_pos_stays
 }
 
 unsafe fn ensure_native_text(gptr: *mut c_void, hptr: *mut c_void) -> bool {
-    if hptr.is_null() || !is_unity_alive(hptr) {
+    if hptr.is_null() || !is_common_header(hptr) || !is_unity_alive(hptr) {
         clear_native_refs();
         return false;
     }
-    let cur_h = NATIVE_HEADER.load(Ordering::Relaxed);
-    let go = NATIVE_GO.load(Ordering::Relaxed) as *mut c_void;
-    let tf = NATIVE_TF.load(Ordering::Relaxed) as *mut c_void;
-    let fg_text = NATIVE_TEXTS[8].load(Ordering::Relaxed) as *mut c_void;
-    if cur_h == hptr as usize
+    let cur_h = load_weak(&NATIVE_HEADER_H, &NATIVE_HEADER);
+    let go = load_weak(&NATIVE_GO_H, &NATIVE_GO);
+    let tf = load_weak(&NATIVE_TF_H, &NATIVE_TF);
+    let fg_text = load_weak(&NATIVE_TEXT_HANDLES[8], &NATIVE_TEXTS[8]);
+    if cur_h == hptr
         && !go.is_null()
         && is_unity_alive(go)
         && !tf.is_null()
@@ -1735,11 +1837,11 @@ unsafe fn ensure_native_text(gptr: *mut c_void, hptr: *mut c_void) -> bool {
     }
     let lpos = tf_get_vec3(wrapper_tf, &M_TF_GET_LPOS_FN, &M_TF_GET_LPOS_MI);
 
-    NATIVE_HEADER.store(hptr as usize, Ordering::Relaxed);
-    NATIVE_GO.store(wrapper_go as usize, Ordering::Relaxed);
-    NATIVE_TF.store(wrapper_tf as usize, Ordering::Relaxed);
+    store_weak(&NATIVE_HEADER_H, &NATIVE_HEADER, hptr);
+    store_weak(&NATIVE_GO_H, &NATIVE_GO, wrapper_go);
+    store_weak(&NATIVE_TF_H, &NATIVE_TF, wrapper_tf);
     for (i, ptr) in created_texts.iter().enumerate() {
-        NATIVE_TEXTS[i].store(*ptr as usize, Ordering::Relaxed);
+        store_weak(&NATIVE_TEXT_HANDLES[i], &NATIVE_TEXTS[i], *ptr);
     }
     NATIVE_LAST_FS.store(fs, Ordering::Relaxed);
     NATIVE_IS_TC.store(is_tc_any, Ordering::Relaxed);
@@ -1759,8 +1861,8 @@ unsafe fn update_native_text(gptr: *mut c_void, hptr: *mut c_void) {
         return;
     }
     set_native_visible(true);
-    let rt = NATIVE_TF.load(Ordering::Relaxed) as *mut c_void;
-    let fg_text = NATIVE_TEXTS[8].load(Ordering::Relaxed) as *mut c_void;
+    let rt = load_weak(&NATIVE_TF_H, &NATIVE_TF);
+    let fg_text = load_weak(&NATIVE_TEXT_HANDLES[8], &NATIVE_TEXTS[8]);
     if rt.is_null() || !is_unity_alive(rt) || fg_text.is_null() || !is_unity_alive(fg_text) {
         clear_native_refs();
         return;
@@ -1807,8 +1909,8 @@ unsafe fn update_native_text(gptr: *mut c_void, hptr: *mut c_void) {
         if st_f != 0 && st_m != 0 {
             let g: unsafe extern "C" fn(*mut c_void, *mut c_void, *const c_void) =
                 std::mem::transmute(st_f);
-            for (i, slot) in NATIVE_TEXTS.iter().enumerate() {
-                let t = slot.load(Ordering::Relaxed) as *mut c_void;
+            for i in 0..NATIVE_TEXTS.len() {
+                let t = load_weak(&NATIVE_TEXT_HANDLES[i], &NATIVE_TEXTS[i]);
                 if !t.is_null() && is_unity_alive(t) {
                     g(t, if i == 8 { il_rich } else { il_plain }, st_m as *const c_void);
                 }
@@ -1821,8 +1923,8 @@ unsafe fn update_native_text(gptr: *mut c_void, hptr: *mut c_void) {
 
     let fs = (24.0 * size()).round().clamp(12.0, 64.0) as i32;
     if reapply > 0 || fs != NATIVE_LAST_FS.load(Ordering::Relaxed) {
-        for slot in &NATIVE_TEXTS {
-            let t = slot.load(Ordering::Relaxed) as *mut c_void;
+        for i in 0..NATIVE_TEXTS.len() {
+            let t = load_weak(&NATIVE_TEXT_HANDLES[i], &NATIVE_TEXTS[i]);
             if !t.is_null() && is_unity_alive(t) {
                 call_text_i32(t, &M_TEXT_SET_SIZE_FN, &M_TEXT_SET_SIZE_MI, fs);
             }
@@ -1832,8 +1934,8 @@ unsafe fn update_native_text(gptr: *mut c_void, hptr: *mut c_void) {
 
     if reapply > 0 {
         let white = Color { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
-        for slot in &NATIVE_TEXTS {
-            let t = slot.load(Ordering::Relaxed) as *mut c_void;
+        for i in 0..NATIVE_TEXTS.len() {
+            let t = load_weak(&NATIVE_TEXT_HANDLES[i], &NATIVE_TEXTS[i]);
             if !t.is_null() && is_unity_alive(t) {
                 apply_clone_color(t, white, is_tc);
             }
@@ -1852,108 +1954,122 @@ unsafe fn update_native_text(gptr: *mut c_void, hptr: *mut c_void) {
 }
 
 pub fn poll() {
-    unsafe {
-        let mut hptr = HEADER_INST.load(Ordering::Relaxed) as *mut c_void;
-        if hptr.is_null() || !is_unity_alive(hptr) {
-            HEADER_INST.store(0, Ordering::Relaxed);
-            hptr = std::ptr::null_mut();
+    let ok = crate::seh::guard_void("energy_counter::poll", || unsafe {
+        poll_inner();
+    });
+    if !ok {
+        unsafe {
+            clear_weak(&GAUGE_HANDLE, &GAUGE_INST);
+            clear_weak(&HEADER_HANDLE, &HEADER_INST);
+            clear_weak(&UI_MGR_HANDLE, &UI_MGR_INST);
             clear_native_refs();
         }
-        if !ENABLED.load(Ordering::Relaxed) || MOCK_MODE.load(Ordering::Relaxed) {
-            set_native_visible(false);
-            return;
-        }
-        let gptr = GAUGE_INST.load(Ordering::Relaxed) as *mut c_void;
-        if gptr.is_null() {
-            GAUGE_LIVE.store(false, Ordering::Relaxed);
-            set_native_visible(false);
-            return;
-        }
-        if !is_unity_alive(gptr) {
-            GAUGE_INST.store(0, Ordering::Relaxed);
-            GAUGE_LIVE.store(false, Ordering::Relaxed);
-            AUTO_VALID.store(false, Ordering::Relaxed);
-            set_native_visible(false);
-            if let Ok(mut st) = state().lock() {
-                st.clear_preview();
-            }
-            return;
-        }
+        GAUGE_LIVE.store(false, Ordering::Relaxed);
+        AUTO_VALID.store(false, Ordering::Relaxed);
+    }
+}
 
-        let go = call_obj0(gptr, &M_COMP_GET_GO_FN, &M_COMP_GET_GO_MI);
-        let active_in_hier = !go.is_null() && is_unity_alive(go) && call_bool0(go, &M_GO_ACTIVE_FN, &M_GO_ACTIVE_MI);
-        let is_in = read_bool_field(gptr, &OFF_IS_IN).unwrap_or_else(|| GAUGE_IN.load(Ordering::Relaxed));
-        GAUGE_IN.store(is_in, Ordering::Relaxed);
-        let live = active_in_hier && is_in && HEADER_VISIBLE.load(Ordering::Relaxed);
-        GAUGE_LIVE.store(live, Ordering::Relaxed);
-        if !live {
-            set_native_visible(false);
-            return;
+unsafe fn poll_inner() {
+    let mut hptr = load_weak(&HEADER_HANDLE, &HEADER_INST);
+    if hptr.is_null() || !is_common_header(hptr) || !is_unity_alive(hptr) {
+        clear_weak(&HEADER_HANDLE, &HEADER_INST);
+        hptr = std::ptr::null_mut();
+        clear_native_refs();
+    }
+    if !ENABLED.load(Ordering::Relaxed) || MOCK_MODE.load(Ordering::Relaxed) {
+        set_native_visible(false);
+        return;
+    }
+    let gptr = load_weak(&GAUGE_HANDLE, &GAUGE_INST);
+    if gptr.is_null() {
+        GAUGE_LIVE.store(false, Ordering::Relaxed);
+        set_native_visible(false);
+        return;
+    }
+    if !is_hp_gauge(gptr) || !is_unity_alive(gptr) {
+        clear_weak(&GAUGE_HANDLE, &GAUGE_INST);
+        GAUGE_LIVE.store(false, Ordering::Relaxed);
+        AUTO_VALID.store(false, Ordering::Relaxed);
+        set_native_visible(false);
+        if let Ok(mut st) = state().lock() {
+            st.clear_preview();
         }
+        return;
+    }
 
-        // Update native Unity UI Text locked directly to the energy bar.
-        update_native_text(gptr, hptr);
+    let go = call_obj0(gptr, &M_COMP_GET_GO_FN, &M_COMP_GET_GO_MI);
+    let active_in_hier = !go.is_null() && is_unity_alive(go) && call_bool0(go, &M_GO_ACTIVE_FN, &M_GO_ACTIVE_MI);
+    let is_in = read_bool_field(gptr, &OFF_IS_IN).unwrap_or_else(|| GAUGE_IN.load(Ordering::Relaxed));
+    GAUGE_IN.store(is_in, Ordering::Relaxed);
+    let live = active_in_hier && is_in && HEADER_VISIBLE.load(Ordering::Relaxed);
+    GAUGE_LIVE.store(live, Ordering::Relaxed);
+    if !live {
+        set_native_visible(false);
+        return;
+    }
 
-        // Sample DialogManager.get_IsShowDialog() for modal dimming.
-        let df = M_IS_DLG_FN.load(Ordering::Relaxed);
-        let dm = M_IS_DLG_MI.load(Ordering::Relaxed);
-        if df != 0 && dm != 0 {
-            let g: unsafe extern "C" fn(*const c_void) -> bool = std::mem::transmute(df);
-            DIALOG_OPEN.store(g(dm as *const c_void), Ordering::Relaxed);
-        }
+    // Update native Unity UI Text locked directly to the energy bar.
+    update_native_text(gptr, hptr);
 
-        // Auto-anchor projection onto the viewport.
-        let Some(pos) = resolve_bar_world_pos(gptr) else { return };
-        if hptr.is_null() {
-            return;
-        }
-        let canvas = read_ptr_field(hptr, &OFF_HEADER_CANVAS);
-        if canvas.is_null() || !is_unity_alive(canvas) {
-            return;
-        }
-        let cam = call_obj0(canvas, &M_CANVAS_GET_CAM_FN, &M_CANVAS_GET_CAM_MI);
-        if cam.is_null() || !is_unity_alive(cam) {
-            return;
-        }
-        let wtv_f = M_CAM_WTV_FN.load(Ordering::Relaxed);
-        let wtv_m = M_CAM_WTV_MI.load(Ordering::Relaxed);
-        if wtv_f == 0 || wtv_m == 0 {
-            return;
-        }
-        let mut vp = Vec3::default();
-        let wtv: unsafe extern "C" fn(*mut c_void, *const Vec3, i32, *mut Vec3, *const c_void) =
-            std::mem::transmute(wtv_f);
-        wtv(cam, &pos, 2 /* Mono */, &mut vp, wtv_m as *const c_void);
+    // Sample DialogManager.get_IsShowDialog() for modal dimming.
+    let df = M_IS_DLG_FN.load(Ordering::Relaxed);
+    let dm = M_IS_DLG_MI.load(Ordering::Relaxed);
+    if df != 0 && dm != 0 {
+        let g: unsafe extern "C" fn(*const c_void) -> bool = std::mem::transmute(df);
+        DIALOG_OPEN.store(g(dm as *const c_void), Ordering::Relaxed);
+    }
 
-        let mut u = vp.x;
-        let mut v = 1.0 - vp.y;
+    // Auto-anchor projection onto the viewport.
+    let Some(pos) = resolve_bar_world_pos(gptr) else { return };
+    if hptr.is_null() {
+        return;
+    }
+    let canvas = read_ptr_field(hptr, &OFF_HEADER_CANVAS);
+    if canvas.is_null() || !is_unity_alive(canvas) {
+        return;
+    }
+    let cam = call_obj0(canvas, &M_CANVAS_GET_CAM_FN, &M_CANVAS_GET_CAM_MI);
+    if cam.is_null() || !is_unity_alive(cam) {
+        return;
+    }
+    let wtv_f = M_CAM_WTV_FN.load(Ordering::Relaxed);
+    let wtv_m = M_CAM_WTV_MI.load(Ordering::Relaxed);
+    if wtv_f == 0 || wtv_m == 0 {
+        return;
+    }
+    let mut vp = Vec3::default();
+    let wtv: unsafe extern "C" fn(*mut c_void, *const Vec3, i32, *mut Vec3, *const c_void) =
+        std::mem::transmute(wtv_f);
+    wtv(cam, &pos, 2 /* Mono */, &mut vp, wtv_m as *const c_void);
 
-        let uimgr = find_ui_manager();
-        if !uimgr.is_null() {
-            let blit_cam = read_ptr_field(uimgr, &OFF_UI_BLIT_CAM);
-            if !blit_cam.is_null() && is_unity_alive(blit_cam) {
-                let rf = M_CAM_RECT_FN.load(Ordering::Relaxed);
-                let rm = M_CAM_RECT_MI.load(Ordering::Relaxed);
-                if rf != 0 && rm != 0 {
-                    let mut rect = Rect::default();
-                    let get_rect: unsafe extern "C" fn(*mut c_void, *mut Rect, *const c_void) =
-                        std::mem::transmute(rf);
-                    get_rect(blit_cam, &mut rect, rm as *const c_void);
-                    if rect.w > 0.01 && rect.h > 0.01 {
-                        u = rect.x + vp.x * rect.w;
-                        v = 1.0 - (rect.y + vp.y * rect.h);
-                    }
+    let mut u = vp.x;
+    let mut v = 1.0 - vp.y;
+
+    let uimgr = find_ui_manager();
+    if !uimgr.is_null() && is_unity_alive(uimgr) {
+        let blit_cam = read_ptr_field(uimgr, &OFF_UI_BLIT_CAM);
+        if !blit_cam.is_null() && is_unity_alive(blit_cam) {
+            let rf = M_CAM_RECT_FN.load(Ordering::Relaxed);
+            let rm = M_CAM_RECT_MI.load(Ordering::Relaxed);
+            if rf != 0 && rm != 0 {
+                let mut rect = Rect::default();
+                let get_rect: unsafe extern "C" fn(*mut c_void, *mut Rect, *const c_void) =
+                    std::mem::transmute(rf);
+                get_rect(blit_cam, &mut rect, rm as *const c_void);
+                if rect.w > 0.01 && rect.h > 0.01 {
+                    u = rect.x + vp.x * rect.w;
+                    v = 1.0 - (rect.y + vp.y * rect.h);
                 }
             }
         }
+    }
 
-        if u.is_finite() && v.is_finite() && (0.05..0.95).contains(&u) && (0.02..0.55).contains(&v) {
-            f_store(&AUTO_U_BITS, u);
-            f_store(&AUTO_V_BITS, v);
-            AUTO_VALID.store(true, Ordering::Relaxed);
-            if !AUTO_LOGGED.swap(true, Ordering::Relaxed) {
-                crate::tools::debug(&format!("[energy] auto-anchor locked: u={u:.4} v={v:.4}"));
-            }
+    if u.is_finite() && v.is_finite() && (0.05..0.95).contains(&u) && (0.02..0.55).contains(&v) {
+        f_store(&AUTO_U_BITS, u);
+        f_store(&AUTO_V_BITS, v);
+        AUTO_VALID.store(true, Ordering::Relaxed);
+        if !AUTO_LOGGED.swap(true, Ordering::Relaxed) {
+            crate::tools::debug(&format!("[energy] auto-anchor locked: u={u:.4} v={v:.4}"));
         }
     }
 }

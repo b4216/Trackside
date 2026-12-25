@@ -66,31 +66,31 @@ unsafe extern "C" fn update_hook(update_type: i32, mut dt: f32, mut idt: f32, mi
     // thread (the only place RequestBase.Send / SoftwareReset may run).
     let pump_t0 = std::time::Instant::now();
     crate::crashlog::step("tween:hunter-pump");
-    crate::hunter::frame_pump(); // opponent-hunter jittered auto-roll
+    crate::seh::guard_void("hunter::frame_pump", crate::hunter::frame_pump); // opponent-hunter jittered auto-roll
     crate::crashlog::step("tween:padder-pump");
-    crate::padder::pump(); // Team Trials team-edit apply (main thread = safe for RequestBase.Send)
+    crate::seh::guard_void("padder::pump", crate::padder::pump); // Team Trials team-edit apply (main thread = safe for RequestBase.Send)
     crate::crashlog::step("tween:reset-pump");
-    crate::reset::poll();
+    crate::seh::guard_void("reset::poll", crate::reset::poll);
     crate::crashlog::step("tween:resetrun-pump");
-    crate::reset_run::poll(); // Reset Run: give-up + next career (main thread; no-op if idle) // soft-reset main-thread execution point (guarded, no-op if idle)
+    crate::seh::guard_void("reset_run::poll", crate::reset_run::poll); // Reset Run: give-up + next career (main thread; no-op if idle) // soft-reset main-thread execution point (guarded, no-op if idle)
     crate::crashlog::step("tween:affinity-pump");
-    crate::affinity::poll(); // affinity-badge "is a dialog open" gate sample
+    crate::seh::guard_void("affinity::poll", crate::affinity::poll); // affinity-badge "is a dialog open" gate sample
     crate::crashlog::step("tween:energy-pump");
-    crate::energy_counter::poll(); // energy-counter visibility + auto-anchor projection
+    crate::seh::guard_void("energy_counter::poll", crate::energy_counter::poll); // energy-counter visibility + auto-anchor projection
     crate::crashlog::step("tween:pruner-pump");
-    crate::pruner::pump(); // follower-pruner reads/removals (main thread; guarded, no-op if idle)
+    crate::seh::guard_void("pruner::pump", crate::pruner::pump); // follower-pruner reads/removals (main thread; guarded, no-op if idle)
     crate::crashlog::step("tween:roomfinder-pump");
-    crate::roomfinder::pump(); // room-match finder read/refresh/auto-join cycle (guarded, no-op if idle)
+    crate::seh::guard_void("roomfinder::pump", crate::roomfinder::pump); // room-match finder read/refresh/auto-join cycle (guarded, no-op if idle)
     crate::crashlog::step("tween:roomwatch-pump");
-    crate::roomwatch::pump(); // room-match watcher: run ready sign-ups back to back (no-op if idle)
+    crate::seh::guard_void("roomwatch::pump", crate::roomwatch::pump); // room-match watcher: run ready sign-ups back to back (no-op if idle)
     crate::crashlog::step("tween:ttplay-pump");
-    crate::ttplay::pump(); // Team Trials auto-player: race back to back until RP runs out (no-op if idle)
+    crate::seh::guard_void("ttplay::pump", crate::ttplay::pump); // Team Trials auto-player: race back to back until RP runs out (no-op if idle)
     crate::crashlog::step("tween:skillbuyer-pump");
-    crate::skill_buyer::pump(); // Apply Optimal scan/selection driver (guarded, no-op if idle)
+    crate::seh::guard_void("skill_buyer::pump", crate::skill_buyer::pump); // Apply Optimal scan/selection driver (guarded, no-op if idle)
     #[cfg(feature = "banner")]
     {
         crate::crashlog::step("tween:icondump-pump");
-        crate::icon_dump::pump(); // texture-inventory harvest (guarded, no-op if idle)
+        crate::seh::guard_void("icon_dump::pump", crate::icon_dump::pump); // texture-inventory harvest (guarded, no-op if idle)
     }
     // Diagnostic: how long Heaven's own main-thread pumps take this frame (proves we're not the stall).
     crate::loadprof::pump(pump_t0.elapsed().as_secs_f64() * 1000.0);
