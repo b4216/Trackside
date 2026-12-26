@@ -96,6 +96,9 @@ Any plugin can place a `<name>.menu.cfg` file in `trackside_plugins\` to render 
 | `toggle\|<key>\|<label>\|<default_bool>[\|<help>]` | Boolean switch. Reads `true`/`1`/`yes`/`on` and `false`/`0`/`no`/`off` (case-insensitive); writes `true` or `false`. Optional 5th field adds a `?` tooltip icon. |
 | `choice\|<key>\|<label>\|<default_val>\|<opt1,opt2,...>[\|<help>]` | Row of option buttons. Matches the active option case-insensitively and writes the clicked option verbatim. Optional 6th field adds a `?` tooltip icon. |
 | `info\|<label>\|<key1,key2,...>\|<unset_text>` | Read-only summary line. Reads each listed key, skips empty values and `"all"` (case-insensitive), capitalizes the first character of each active value, and joins them with ` · `. Displays `<unset_text>` when none are active. |
+| `text\|<key>\|<label>\|<default>[\|<placeholder>][\|<help>]` | Single-line text input with a **Save** button (also saves on Enter or focus loss). |
+| `secret\|<key>\|<label>\|<default>[\|<placeholder>][\|<help>]` | Same as `text`, masked with password dots (for API keys/tokens). |
+| `action\|<label>\|<action_id>[\|<help>]` | Button that dispatches `<action_id>` to the plugin's registered `trackside_register_action_cb` handler. |
 | `reset\|<label>\|<key1,key2,...>\|remove` | Button that removes all listed keys from the config file. |
 | `reset\|<label>\|<key1,key2,...>\|set:<value>` | Button that sets all listed keys to `<value>`. |
 
@@ -112,6 +115,61 @@ internal_state=42
 
 - Reads are cached by file modification time (`mtime`), so manual edits and plugin writes are picked up automatically.
 - Saving rewrites `# <title> configuration (auto-saved)` followed by all entries in order, **preserving any extra/unknown keys** that your plugin wrote to the same file.
+
+---
+
+## Trackside Native Plugin API (`v1`)
+
+Standalone plugins in `trackside_plugins\` can also resolve Trackside's exported C-ABI functions directly from `trackside.dll` (via `GetModuleHandleW("trackside.dll")` + `GetProcAddress`) to observe decrypted game traffic, render Trackside-styled floating HUDs, and handle button clicks from either HUDs or `*.menu.cfg` `action|` rows.
+
+All plugin callbacks are invoked inside Trackside's SEH guard so a faulting plugin cannot crash the game.
+
+### Exported Functions
+
+```c
+typedef void (*TracksidePacketCb)(const uint8_t* data, size_t len, void* user_data);
+typedef void (*TracksideActionCb)(const uint8_t* action_ptr, size_t action_len, void* user_data);
+
+uint32_t trackside_plugin_api_version(void); // returns 1
+
+// Subscribe to decrypted msgpack responses / requests (buffer valid only during callback).
+uint64_t trackside_register_response_cb(TracksidePacketCb cb, void* user_data);
+bool     trackside_unregister_response_cb(uint64_t id);
+uint64_t trackside_register_request_cb(TracksidePacketCb cb, void* user_data);
+bool     trackside_unregister_request_cb(uint64_t id);
+
+// Push or clear a declarative floating HUD (keyed by UTF-8 plugin id, matching *.menu.cfg stem).
+bool     trackside_hud_set_json(const uint8_t* id_ptr, size_t id_len,
+                                const uint8_t* json_ptr, size_t json_len);
+bool     trackside_hud_clear(const uint8_t* id_ptr, size_t id_len);
+
+// Receive button clicks from HUD "buttons" blocks and *.menu.cfg "action|" controls.
+bool     trackside_register_action_cb(const uint8_t* id_ptr, size_t id_len,
+                                      TracksideActionCb cb, void* user_data);
+bool     trackside_unregister_action_cb(const uint8_t* id_ptr, size_t id_len);
+```
+
+### HUD JSON Schema
+
+Floating HUDs are rendered inside Trackside's existing ImGui pass using the active silk theme, and automatically hide in Streamer Mode.
+
+```json
+{
+  "title": "My Advisor",
+  "visible": true,
+  "width": 360,
+  "blocks": [
+    { "type": "header", "text": "Turn 12", "tone": "accent" },
+    { "type": "text", "text": "Train Speed (rainbow +28)", "tone": "good" },
+    { "type": "kv", "label": "Energy", "value": "64 / 100", "tone": "warn" },
+    { "type": "chips", "items": [{ "text": "SPD +28", "highlight": true }, { "text": "STA +4" }] },
+    { "type": "separator" },
+    { "type": "buttons", "items": [{ "label": "Re-ask", "action": "reask", "primary": true }] }
+  ]
+}
+```
+
+Supported `tone` values: `accent`, `good`, `warn`, `bad`, `gold`, `pink`, `blue`, `dim`, or omitted/`text`.
 
 ---
 

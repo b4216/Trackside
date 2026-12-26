@@ -1127,6 +1127,8 @@ impl HeavenOverlay {
         if crate::race_summary::window_open() {
             draw_race_summary_window(ui);
         }
+        // Declarative HUD windows pushed by standalone plugins via plugin_api.
+        draw_plugin_huds(ui);
 
         // First-launch hint: until the user opens the menu once, show which key opens it
         // (otherwise a closed menu with an unknown key leaves them stuck).
@@ -4245,12 +4247,210 @@ fn draw_local_plugins(ui: &Ui, w: f32) {
                         changed = true;
                     }
                 }
+                ControlSpec::Text {
+                    key,
+                    label,
+                    default,
+                    placeholder,
+                    secret,
+                    help,
+                } => {
+                    let fh = ui.frame_height();
+                    label_beside(ui, TEXT, label, fh);
+                    if let Some(h) = help.as_deref() {
+                        ui.same_line();
+                        help_icon(ui, h);
+                    }
+                    let buf_key = format!("{}:{}", schema.id, key);
+                    let cur_val = lp::kv_get(&entries, key)
+                        .map(|s| s.to_string())
+                        .unwrap_or_else(|| default.clone());
+                    let mut buf = LP_TEXT_BUFS.with(|m| {
+                        let mut m = m.borrow_mut();
+                        m.entry(buf_key.clone()).or_insert_with(|| cur_val.clone()).clone()
+                    });
+                    let save_w = 56.0 * zk(ui);
+                    let input_w = (w - save_w - 8.0 * zk(ui)).max(100.0);
+                    let input_id = format!("##lp_{}_{}_txt", schema.id, key);
+                    let save_id = format!("##lp_{}_{}_save", schema.id, key);
+                    ui.set_next_item_width(input_w);
+                    let mut edited_commit = false;
+                    {
+                        let mut builder = ui.input_text(&input_id, &mut buf).enter_returns_true(true);
+                        if *secret {
+                            builder = builder.password(true);
+                        }
+                        if let Some(ph) = placeholder.as_deref() {
+                            builder = builder.hint(ph);
+                        }
+                        if builder.build() {
+                            edited_commit = true;
+                        }
+                    }
+                    let active = ui.is_item_active();
+                    if ui.is_item_deactivated_after_edit() {
+                        edited_commit = true;
+                    }
+                    LP_TEXT_BUFS.with(|m| {
+                        let mut m = m.borrow_mut();
+                        if active || edited_commit {
+                            m.insert(buf_key.clone(), buf.clone());
+                        } else {
+                            m.insert(buf_key.clone(), cur_val.clone());
+                        }
+                    });
+                    ui.same_line_with_spacing(0.0, 8.0 * zk(ui));
+                    if btn(ui, &save_id, "Save") || edited_commit {
+                        lp::kv_set(&mut entries, key, buf.trim());
+                        changed = true;
+                    }
+                }
+                ControlSpec::Action {
+                    label,
+                    action,
+                    help,
+                } => {
+                    let id = format!("##lp_{}_act_{}", schema.id, c_idx);
+                    if btn(ui, &id, label) {
+                        crate::plugin_api::dispatch_action(&schema.id, action);
+                    }
+                    if let Some(h) = help.as_deref() {
+                        ui.same_line();
+                        help_icon(ui, h);
+                    }
+                }
             }
         }
 
         if changed {
             lp::save_cfg(&schema.config, &schema.title, entries);
         }
+    }
+}
+
+thread_local! {
+    static LP_TEXT_BUFS: std::cell::RefCell<std::collections::HashMap<String, String>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+fn hud_tone_color(tone: &str) -> [f32; 4] {
+    match tone.trim().to_ascii_lowercase().as_str() {
+        "accent" => accent(),
+        "good" => GOOD,
+        "warn" => WARN,
+        "bad" => BAD,
+        "gold" => GOLD,
+        "pink" => PINK,
+        "blue" => BLUE,
+        "dim" => DIM,
+        _ => TEXT,
+    }
+}
+
+/// Render declarative floating HUD windows pushed by standalone plugins via `plugin_api`.
+fn draw_plugin_huds(ui: &Ui) {
+    use crate::plugin_api::{self, HudBlock};
+    let huds = plugin_api::active_huds();
+    if huds.is_empty() {
+        return;
+    }
+    let d = dpi(ui);
+    let [dw, dh] = ui.io().display_size;
+    let _style = panel_style(ui);
+    let _widgets = opt_widget_style(ui);
+    for (idx, (id, hud)) in huds.into_iter().enumerate() {
+        let base_w = if hud.width > 0.0 {
+            hud.width.clamp(220.0, 720.0)
+        } else {
+            360.0
+        };
+        let win_key = format!("phud_{id}");
+        let saved = crate::settings::win_rect(&win_key);
+        let default_x = (dw - base_w * d - 24.0).max(16.0);
+        let default_y = (80.0 + (idx as f32) * 32.0).min((dh - 160.0).max(16.0));
+        let (px, py) = saved.map(|r| (r[0], r[1])).unwrap_or((default_x, default_y));
+        let sw = saved
+            .filter(|r| r[2] > 120.0)
+            .map(|r| r[2])
+            .unwrap_or(base_w * d);
+        let win_label = format!("{}##phud_{id}", hud.title);
+        ui.window(&win_label)
+            .position([px, py], Condition::FirstUseEver)
+            .size([sw, 0.0], Condition::FirstUseEver)
+            .always_auto_resize(true)
+            .title_bar(false)
+            .scroll_bar(false)
+            .build(|| {
+                let s = (ui.window_size()[0] / base_w).clamp(0.75, 2.0);
+                ui.set_window_font_scale(s);
+                let cw = ui.content_region_avail()[0].max(160.0 * s);
+                panel_title(ui, &hud.title);
+                ui.dummy([0.0, 4.0 * s]);
+                rule(ui, cw);
+                ui.dummy([0.0, 4.0 * s]);
+                for (bi, block) in hud.blocks.iter().enumerate() {
+                    match block {
+                        HudBlock::Header { text, tone } => {
+                            let col = if tone.is_empty() { TEXT } else { hud_tone_color(tone) };
+                            text_wrapped_colored(ui, col, text);
+                        }
+                        HudBlock::Text { text, tone } => {
+                            let col = if tone.is_empty() { TEXT } else { hud_tone_color(tone) };
+                            text_wrapped_colored(ui, col, text);
+                        }
+                        HudBlock::Kv { label, value, tone } => {
+                            ui.text_colored(DIM, label);
+                            ui.same_line_with_spacing(0.0, 8.0 * s);
+                            let col = if tone.is_empty() { TEXT } else { hud_tone_color(tone) };
+                            ui.text_colored(col, value);
+                        }
+                        HudBlock::Chips { items } => {
+                            let start_x = ui.cursor_screen_pos()[0];
+                            let right_x = start_x + cw;
+                            let mut cur_x = start_x;
+                            for (ci, chip) in items.iter().enumerate() {
+                                let est_w = ui.calc_text_size(&chip.text)[0] + 16.0 * s;
+                                if ci > 0 && cur_x + est_w <= right_x {
+                                    ui.same_line_with_spacing(0.0, 6.0 * s);
+                                } else if ci > 0 {
+                                    cur_x = start_x;
+                                }
+                                let (plate, ink, brd) = if chip.highlight {
+                                    (crate::theme::accent_a(0.18), accent_hi(), Some(accent()))
+                                } else {
+                                    let ink = if chip.tone.is_empty() { TEXT } else { hud_tone_color(&chip.tone) };
+                                    ([0.135, 0.150, 0.152, 0.90], ink, None)
+                                };
+                                opt_chip(ui, &chip.text, plate, ink, brd);
+                                cur_x = ui.item_rect_max()[0] + 6.0 * s;
+                            }
+                        }
+                        HudBlock::Separator => {
+                            ui.dummy([0.0, 4.0 * s]);
+                            rule(ui, cw);
+                            ui.dummy([0.0, 4.0 * s]);
+                        }
+                        HudBlock::Buttons { items } => {
+                            ui.dummy([0.0, 4.0 * s]);
+                            for (bi2, b) in items.iter().enumerate() {
+                                if bi2 > 0 {
+                                    ui.same_line_with_spacing(0.0, 6.0 * s);
+                                }
+                                let bid = format!("##phud_{id}_{bi}_{bi2}");
+                                let clicked = if b.primary {
+                                    btn_primary_sized(ui, &bid, &b.label, 28.0 * s)
+                                } else {
+                                    btn(ui, &bid, &b.label)
+                                };
+                                if clicked {
+                                    plugin_api::dispatch_action(&id, &b.action);
+                                }
+                            }
+                        }
+                    }
+                }
+                persist_window(ui, &win_key);
+            });
     }
 }
 

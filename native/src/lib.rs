@@ -56,6 +56,7 @@ mod msgpack;
 mod overlay;
 mod padder;
 mod paths;
+pub mod plugin_api;
 mod pruner;
 mod roomfinder;
 // Room Match watcher — runs every signed-up race that is ready, back to back (the finder's mirror).

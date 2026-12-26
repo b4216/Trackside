@@ -203,6 +203,7 @@ unsafe extern "C" fn on_write(
             // Independent/Idle Training Career setups (carry `training_policy_param_rate_set_id`).
             // Cheap content check; only writes on an actual idle start (rare).
             crate::jp_idle::note_request(slice);
+            crate::plugin_api::dispatch_request(slice);
         }
     }
     let t = WRITE_ORIG.load(Ordering::Relaxed);

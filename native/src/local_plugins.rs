@@ -13,6 +13,9 @@
 //! toggle|<key>|<label>|<default_bool>[|<help>]
 //! choice|<key>|<label>|<default_val>|<opt1,opt2,...>[|<help>]
 //! info|<label>|<key1,key2,...>|<unset_text>
+//! text|<key>|<label>|<default>[|<placeholder>][|<help>]
+//! secret|<key>|<label>|<default>[|<placeholder>][|<help>]
+//! action|<label>|<action_id>[|<help>]
 //! reset|<label>|<key1,key2,...>|remove
 //! reset|<label>|<key1,key2,...>|set:<value>
 //! ```
@@ -52,6 +55,19 @@ pub enum ControlSpec {
         label: String,
         keys: Vec<String>,
         action: ResetAction,
+    },
+    Text {
+        key: String,
+        label: String,
+        default: String,
+        placeholder: Option<String>,
+        secret: bool,
+        help: Option<String>,
+    },
+    Action {
+        label: String,
+        action: String,
+        help: Option<String>,
     },
 }
 
@@ -139,6 +155,34 @@ pub fn parse_schema(id: &str, text: &str) -> Option<PluginSchema> {
                             label,
                             keys,
                             unset_text,
+                        });
+                    }
+                }
+                "text" | "secret" if parts.len() >= 4 => {
+                    let key = parts[1].trim().to_string();
+                    let label = parts[2].trim().to_string();
+                    let default = parts[3].trim().to_string();
+                    let placeholder = opt_help(&parts, 4);
+                    let help = opt_help(&parts, 5);
+                    if !key.is_empty() && !label.is_empty() {
+                        controls.push(ControlSpec::Text {
+                            key,
+                            label,
+                            default,
+                            placeholder,
+                            secret: kind == "secret",
+                            help,
+                        });
+                    }
+                }
+                "action" if parts.len() >= 3 => {
+                    let label = parts[1].trim().to_string();
+                    let action = parts[2].trim().to_string();
+                    if !label.is_empty() && !action.is_empty() {
+                        controls.push(ControlSpec::Action {
+                            label,
+                            action,
+                            help: opt_help(&parts, 3),
                         });
                     }
                 }
@@ -437,5 +481,47 @@ reset|Reset window|win_x,win_y|remove
         assert_eq!(kv_summarize(&unset, &keys, "Unset"), "Unset");
         let active = parse_kv("a=alpha\nb=all\nc=gamma\n");
         assert_eq!(kv_summarize(&active, &keys, "Unset"), "Alpha \u{00b7} Gamma");
+    }
+
+    #[test]
+    fn schema_parses_text_secret_and_action() {
+        let text = "\
+title=Brain Client
+text|api_url|API URL|https://example.com|Enter URL|Server endpoint
+secret|api_key|API Key||Paste key|Bearer token
+action|Re-ask|reask|Trigger a fresh recommendation
+";
+        let s = parse_schema("brain", text).expect("schema");
+        assert_eq!(s.controls.len(), 3);
+        assert_eq!(
+            s.controls[0],
+            ControlSpec::Text {
+                key: "api_url".into(),
+                label: "API URL".into(),
+                default: "https://example.com".into(),
+                placeholder: Some("Enter URL".into()),
+                secret: false,
+                help: Some("Server endpoint".into()),
+            }
+        );
+        assert_eq!(
+            s.controls[1],
+            ControlSpec::Text {
+                key: "api_key".into(),
+                label: "API Key".into(),
+                default: String::new(),
+                placeholder: Some("Paste key".into()),
+                secret: true,
+                help: Some("Bearer token".into()),
+            }
+        );
+        assert_eq!(
+            s.controls[2],
+            ControlSpec::Action {
+                label: "Re-ask".into(),
+                action: "reask".into(),
+                help: Some("Trigger a fresh recommendation".into()),
+            }
+        );
     }
 }
