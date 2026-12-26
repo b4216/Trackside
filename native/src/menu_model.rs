@@ -73,6 +73,7 @@ pub enum Custom {
     RoomFinder,      // Room Match finder — auto-refresh the room list until a room matches the filters
     RoomWatcher,     // Room Match watcher — run every signed-up race that is ready, back to back
     SkillAdvisor,    // End-of-career skill buy optimizer (manual Gameplay tab)
+    SweepyAdvisor,   // Native live Sweepy Brain move advisor (Grand Live & Grand Masters)
     CareerLog,
     HorseAct,        // horseACT plugin manager — install / update / active state
     LocalPlugins,    // Generic *.menu.cfg standalone plugin settings
@@ -104,6 +105,7 @@ impl Custom {
             Custom::RoomFinder => "ui:roomfinder",
             Custom::RoomWatcher => "ui:roomwatch",
             Custom::SkillAdvisor => "ui:skilladvisor",
+            Custom::SweepyAdvisor => "ui:sweepyadvisor",
             Custom::CareerLog => "ui:careerlog",
             Custom::HorseAct => "ui:horseact",
             Custom::LocalPlugins => "ui:localplugins",
@@ -223,6 +225,12 @@ pub fn model() -> Vec<Tab> {
             }],
         },
     ];
+    gameplay.push(Section {
+        title: "Sweepy advisor",
+        icon: '\u{E945}',
+        blurb: "Live move recommendations from the Sweepy Brain server (Grand Live & Grand Masters — Scoremaxxer & Parent Farmer).",
+        controls: vec![Ctrl::Custom(Custom::SweepyAdvisor)],
+    });
     gameplay.push(Section {
         title: "Skill advisor",
         icon: '\u{E734}',

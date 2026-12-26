@@ -85,6 +85,10 @@ rodio = { version = "0.19", optional = true }
 # feature provides the encrypt_padded_vec_mut API uma_bridge uses.
 aes = "0.8"
 cbc = { version = "0.1", features = ["alloc"] }
+# Sweepy Advisor native brain client (gzip wire format, SHA-256 viewer_id_hash & fingerprints, race_scenario b64).
+flate2 = "1"
+sha2 = "0.10"
+base64 = "0.22"
 
 [profile.release]
 opt-level = 3

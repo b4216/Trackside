@@ -1127,6 +1127,10 @@ impl HeavenOverlay {
         if crate::race_summary::window_open() {
             draw_race_summary_window(ui);
         }
+        // Native Sweepy Advisor floating HUD — stays visible outside the Insert menu.
+        if crate::sweepy::is_hud_open() {
+            crate::sweepy::ui::draw_hud_window(ui);
+        }
 
         // First-launch hint: until the user opens the menu once, show which key opens it
         // (otherwise a closed menu with an unknown key leaves them stuck).
@@ -1922,6 +1926,9 @@ impl HeavenOverlay {
                                         Ctrl::Custom(Custom::SkillAdvisor) => {
                                             crate::skill_advisor::draw_panel(ui, cw);
                                         }
+                                        Ctrl::Custom(Custom::SweepyAdvisor) => {
+                                            crate::sweepy::ui::draw_menu_panel(ui, cw);
+                                        }
                                         Ctrl::Custom(Custom::ResetRun) => {
                                             reset_run_panel(ui);
                                         }
@@ -2280,6 +2287,10 @@ impl HeavenOverlay {
                                     Ctrl::Custom(Custom::SkillAdvisor) => {
                                         let w = ui.content_region_avail()[0].max(180.0);
                                         crate::skill_advisor::draw_panel(ui, w);
+                                    }
+                                    Ctrl::Custom(Custom::SweepyAdvisor) => {
+                                        let w = ui.content_region_avail()[0].max(180.0);
+                                        crate::sweepy::ui::draw_menu_panel(ui, w);
                                     }
                                     Ctrl::Custom(Custom::CareerLog) => {
                                         career_log_panel(ui);

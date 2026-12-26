@@ -363,6 +363,8 @@ pub fn spawn() {
         // Auto-check for a new release in the background (spawns its own thread, no IL2CPP).
         // Honours the "don't ask again for this version" skip; the overlay shows the dialog.
         crate::selfupdate::check(false);
+        // Start native Sweepy Advisor engine & check Sweepy Brain server connectivity.
+        crate::sweepy::init();
     });
 }
 

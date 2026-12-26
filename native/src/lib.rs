@@ -87,6 +87,7 @@ mod selfupdate;
 mod seh;
 mod settings;
 mod skill_advisor;
+mod sweepy;
 mod ttplay;
 mod horseact;
 mod race_summary;
