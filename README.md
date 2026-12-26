@@ -1,12 +1,12 @@
-# Trackside
+# Tokei
 
-Trackside is an in-game overlay for **Umamusume Pretty Derby** (Steam, Global version). It is a
+Tokei is an in-game overlay for **Umamusume Pretty Derby** (Steam, Global version). It is a
 single DLL that loads with the game and draws its menu and panels inside the game window. There is
 no separate app to run. Start the game and press **Insert** to open the menu.
 
 This is a fork of [TheCing/Trackside](https://github.com/TheCing/Trackside) (based on v1.0.14).
 
-> **Disclaimer.** Trackside is an unofficial third-party tool. Like any mod that touches the game,
+> **Disclaimer.** Tokei is an unofficial third-party tool. Like any mod that touches the game,
 > Hachimi included, it is against the game's Terms of Service and carries a small but real risk of
 > an account ban. Use it at your own risk.
 
@@ -14,13 +14,16 @@ This is a fork of [TheCing/Trackside](https://github.com/TheCing/Trackside) (bas
 
 ## Install
 
+> **Note:** Tokei was formerly branded as Trackside (forked from [TheCing/Trackside](https://github.com/TheCing/Trackside)). To keep existing installs and plugins 100% compatible, filenames (	rackside.dll, 	rackside_plugins\, 	rackside-settings.json) and C-ABI exports (	rackside_*) retain their original names.
+
+
 1. Close the game.
-2. Download a zip from the [Releases](https://github.com/b4216/Trackside/releases) page.
-   - **`Trackside.zip`** is the standard build. Most people want this one.
-   - **`Trackside+Hachimi.zip`** is for people who also run Hachimi (see below).
+2. Download a zip from the [Releases](https://github.com/b4216/Tokei/releases) page.
+   - **`Tokei.zip`** is the standard build. Most people want this one.
+   - **`Tokei+Hachimi.zip`** is for people who also run Hachimi (see below).
 3. Extract it into the game folder, next to `UmamusumePrettyDerby.exe` (usually
    `steamapps\common\UmamusumePrettyDerby\`). The zip holds three files, and all three must be there.
-   - `version.dll` loads Trackside when the game starts. Its source is in [`proxy/`](proxy/).
+   - `version.dll` loads Tokei when the game starts. Its source is in [`proxy/`](proxy/).
    - `trackside.dll` is the overlay itself.
    - `trackside_version.dll` is a copy of Windows' own `version.dll`. The loader passes the game's
      version calls on to it. Without it the game won't start.
@@ -31,11 +34,11 @@ To uninstall, delete the three files.
 
 ### Running Hachimi too
 
-Use **`Trackside+Hachimi.zip`** and extract it the same way. Keep your Hachimi install as it is.
+Use **`Tokei+Hachimi.zip`** and extract it the same way. Keep your Hachimi install as it is.
 Hachimi loads through its own file (`winhttp.dll`, `UnityPlayer.dll` or `cri_mana_vpx.dll`,
 depending on how you installed it), so the two don't collide. The Hachimi build waits for Hachimi
 to finish setting up and leaves alone anything Hachimi already changes. Game speed is the one
-setting where Trackside's value wins.
+setting where Tokei's value wins.
 
 ### Antivirus warnings
 
@@ -47,14 +50,14 @@ would rather build it yourself.
 
 ## Updating
 
-Trackside updates itself. When the game starts it checks this repository's releases. If there is a
-newer version, a window shows everything that changed since yours. Press **Download** and Trackside
+Tokei updates itself. When the game starts it checks this repository's releases. If there is a
+newer version, a window shows everything that changed since yours. Press **Download** and Tokei
 fetches the new build. Press **Restart now** to load it.
 
 - **Don't ask again for this version** hides that one version. A later release still shows up.
 - **About → Updates** has **Check for updates** and a list of released versions, so you can switch
   to another one, older ones included.
-- To update by hand, download the zip from [Releases](https://github.com/b4216/Trackside/releases)
+- To update by hand, download the zip from [Releases](https://github.com/b4216/Tokei/releases)
   and extract it over your install.
 
 ---
@@ -80,13 +83,13 @@ Press **Insert** in the game to open the menu. Every panel is described in
   frame rate, and include a low resources mode for weak PCs.
 - **Affinity numbers** show the exact succession affinity on the Legacy Select screen.
 - **horseACT** installs in one click for race viewers such as [Hakuraku](https://hakuraku.moe),
-  and Trackside can also export your veterans and feed companion tools.
+  and Tokei can also export your veterans and feed companion tools.
 - **Energy counter** shows JP-style `<current> / <max>` energy numbers inside the career energy bar
   with color-coded training energy previews and live updates.
 - **Local plugins (`*.menu.cfg`)** discovers schema files in `trackside_plugins\` and exposes
   standalone plugin settings under **Plugins → Local plugins** — see [docs/plugins.md](docs/plugins.md)
   for the plugin authoring guide.
-- **Streamer mode** hides everything Trackside draws.
+- **Streamer mode** hides everything Tokei draws.
 
 ---
 
@@ -101,8 +104,8 @@ loader lifecycle, `*.menu.cfg` schema reference, and a live-reloading Rust examp
 
 ## Linux
 
-Trackside runs under Wine or Proton with DXVK. Proton includes DXVK. Trackside doesn't run with
-WineD3D. The game must already run without Trackside.
+Tokei runs under Wine or Proton with DXVK. Proton includes DXVK. Tokei doesn't run with
+WineD3D. The game must already run without Tokei.
 
 In Steam, right-click the game, open **Properties → General → Launch Options** and paste:
 
@@ -116,11 +119,11 @@ WINEDLLOVERRIDES="version.dll=n,b,trackside_version.dll=n" %command%
 
 ### Log files
 
-Trackside writes its logs to a `trackside-logs` folder next to the game.
+Tokei writes its logs to a `trackside-logs` folder next to the game.
 
 | File | What it's for |
 |------|---------------|
-| `trackside-crash.log` | Check this first after a crash. It records the fault, which module it happened in (Trackside, the game or another mod) and what Trackside was doing. If it has no `=== CRASH ===` block, the crash was outside Trackside. |
+| `trackside-crash.log` | Check this first after a crash. It records the fault, which module it happened in (Tokei, the game or another mod) and what Tokei was doing. If it has no `=== CRASH ===` block, the crash was outside Tokei. |
 | `trackside-native.log` | The startup log. It lists which features loaded and any that failed after a game update. |
 | `trackside-diag.txt` | A full report with your version, what loaded, other mods found and your settings. Make it from **About → Diagnostics → Save diagnostic report**. |
 
@@ -130,7 +133,7 @@ To report a crash, send `trackside-crash.log` and `trackside-diag.txt`.
 
 - **The game crashes on start.** This is almost always another mod that also hooks the graphics,
   most often ReShade (`dxgi.dll`) or another overlay. Remove it and try again. If the game starts,
-  update that tool or your GPU driver, or use one of the two. Trackside has its own anti-aliasing
+  update that tool or your GPU driver, or use one of the two. Tokei has its own anti-aliasing
   under **Visuals → Graphics**, so you don't need ReShade for that.
 - **The overlay doesn't show.** Use Windowed or Borderless mode, not exclusive fullscreen. Check
   the menu key under **Interface → Layout**.
@@ -159,7 +162,7 @@ cargo build --release                      # proxy/target/release/version.dll
 
 A build made this way checks for updates like a release does and can replace itself with the
 published DLL. For your own builds, set `TRACKSIDE_DEV=1` before building, which turns the updater
-off. `Build-Trackside.ps1` does this for you, then copies the DLL into the game folder.
+off. `Build-Tokei.ps1` does this for you, then copies the DLL into the game folder.
 
 The skill tables in [`data/`](data/) are built into the DLL. After a game update adds skills,
 regenerate them from your game's `master.mdb` and rebuild:
@@ -168,21 +171,21 @@ regenerate them from your game's `master.mdb` and rebuild:
 python tools/refresh_skill_data.py
 ```
 
-`Preview-Trackside.ps1` opens the overlay in its own window without the game, for working on the
+`Preview-Tokei.ps1` opens the overlay in its own window without the game, for working on the
 menu and panels.
 
 ---
 
 ## Credits and licence
 
-Trackside is maintained by **TheCing**. It is a fork of **Heaven** by **Night DC (nighty3333)**,
+Tokei is maintained by **TheCing**. It is a fork of **Heaven** by **Night DC (nighty3333)**,
 who built the original overlay and much of what is described here.
 
 Thanks to **ayaliz** ([horseACT](https://github.com/ayaliz/horseACT)) and **qwcan**
 ([CarrotBlender](https://github.com/qwcan/CarrotBlender)) for allowing their tools' race, veterans
 and companion feed features to be built into the original project.
 
-Trackside is released under the **MIT License**. See [LICENSE](LICENSE). It includes
+Tokei is released under the **MIT License**. See [LICENSE](LICENSE). It includes
 [hudhook](https://github.com/veeenu/hudhook) (MIT), [retour](https://github.com/Hpmason/retour-rs)
 (BSD-2-Clause) and [MinHook](https://github.com/TsudaKageyu/minhook) (BSD-2-Clause), with their
 licences in [`native/vendor/`](native/vendor/), and the Inter, Orbitron and Cinzel fonts (SIL Open

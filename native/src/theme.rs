@@ -33,7 +33,7 @@ const fn c(r: f32, g: f32, b: f32) -> [f32; 4] {
 /// silk-based. Order here is the cycle order in the picker.
 pub static THEMES: &[Theme] = &[
     // House colour — clean teal on graphite.
-    Theme { name: "Trackside", primary: c(0.26, 0.76, 0.70), secondary: c(0.44, 0.88, 0.82) },
+    Theme { name: "Tokei", primary: c(0.26, 0.76, 0.70), secondary: c(0.44, 0.88, 0.82) },
     // Green, white sash, red single hoops (Symboli Bokujo).
     Theme { name: "Symboli Rudolf", primary: c(0.18, 0.58, 0.36), secondary: c(0.87, 0.31, 0.31) },
     // Black body, royal-blue sleeves, yellow sawtooth + cap (Kaneko Makoto).

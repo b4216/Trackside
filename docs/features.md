@@ -1,6 +1,6 @@
-# Trackside features
+# Tokei features
 
-Every panel in the Trackside menu, tab by tab. Press **Insert** in the game to open the menu. Every
+Every panel in the Tokei menu, tab by tab. Press **Insert** in the game to open the menu. Every
 setting is saved between sessions.
 
 ## Gameplay
@@ -31,14 +31,14 @@ setting is saved between sessions.
 - **Deck profiles** save your 15-Uma team and swap the whole team back with one click. Keep up to
   5 profiles, for example a main team and a padding team. Open the team edit screen, press
   **Apply** on a profile, then press the game's **Confirm**. If an Uma in a profile no longer
-  exists, Trackside tells you instead of saving a broken team.
+  exists, Tokei tells you instead of saving a broken team.
 - **Opponent hunter** refreshes the opponent list until a trainer you name shows up. Enter names
   or trainer IDs, separated by commas, press **Start hunt**, then press the game's reload button
   once. When a match appears it stops and shows a banner, a Windows notification and a flashing
   taskbar button. The opponent list is random, so a trainer can take many refreshes or never show.
 - **Auto player** runs Team Trials races back to back until your race points run out. It can stop
   after a set number of races and can use Parfaits.
-- **TT Capture** saves every Team Trials result to your local Trackside data folder. It is off by
+- **TT Capture** saves every Team Trials result to your local Tokei data folder. It is off by
   default.
 
 ## Automation
@@ -91,7 +91,7 @@ Full guide: [race-director.md](race-director.md).
   Windowed).
 - **Layout** sets the menu key (Insert by default), docks the menu left or right, and has
   **Classic menu**, a plainer menu with the same features.
-- **Streamer mode** hides every sign of Trackside on screen. Skips and the speed-up turn off while
+- **Streamer mode** hides every sign of Tokei on screen. Skips and the speed-up turn off while
   it is on. Your menu key still opens the menu so you can turn it back off.
 - **Affinity numbers** show the exact succession affinity on the Legacy Select screen, for the pair
   and for each parent. Drag the numbers anywhere and resize them.
@@ -103,11 +103,11 @@ Full guide: [race-director.md](race-director.md).
 
 - **horseACT** saves races, Team Trials and your veterans in the format that viewers such as
   [Hakuraku](https://hakuraku.moe) read. It is made by [ayaliz](https://github.com/ayaliz/horseACT).
-  Press **Install horseACT** and Trackside downloads the current release from its author's GitHub
+  Press **Install horseACT** and Tokei downloads the current release from its author's GitHub
   and runs it from the next start. The same button updates it later. Files go to
   `trackside-races\Saved races\` next to the game. Nothing is downloaded until you press the button.
-  If you already load horseACT through Hachimi, Trackside leaves it alone.
-- **Legacy race export** and **Legacy veterans export** are Trackside's own older versions of the
+  If you already load horseACT through Hachimi, Tokei leaves it alone.
+- **Legacy race export** and **Legacy veterans export** are Tokei's own older versions of the
   same files, for anyone who doesn't install horseACT. If a viewer says your file is out of date,
   install horseACT.
 - **Export veterans (data.json)** writes your roster in the format

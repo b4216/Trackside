@@ -1,9 +1,9 @@
 # Custom intro video
 
-Trackside can play your own video when the game starts. It plays over the splash screens with your
+Tokei can play your own video when the game starts. It plays over the splash screens with your
 audio track and shows a **START GAME** button in the bottom-right corner to skip into the game.
 
-The intro comes from two files next to `trackside.dll` in the game folder. Trackside reads them
+The intro comes from two files next to `trackside.dll` in the game folder. Tokei reads them
 each time the game starts, so you can change them without reinstalling anything.
 
 | File | What it is |
@@ -65,6 +65,6 @@ Delete `intro_full.bin` and `intro_song.ogg` from the game folder. The game then
 
 ## About the content
 
-Trackside includes no video or audio. `pack_intro.py` makes the two files on your PC from whatever
+Tokei includes no video or audio. `pack_intro.py` makes the two files on your PC from whatever
 video you give it. You are responsible for what you use. Don't share the files if you don't have
 the right to share the video they came from.

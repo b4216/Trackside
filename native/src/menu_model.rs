@@ -278,7 +278,7 @@ pub fn model() -> Vec<Tab> {
             Section {
                 title: "TT Capture",
                 icon: '\u{E74E}',
-                blurb: "Saves every Team Trials result to your local Trackside data folder for later analysis.",
+                blurb: "Saves every Team Trials result to your local Tokei data folder for later analysis.",
                 controls: vec![Ctrl::Custom(Custom::TeamTrials)],
             },
         ],
@@ -451,7 +451,7 @@ pub fn model() -> Vec<Tab> {
     interface.push(Section {
         title: "Streamer mode",
         icon: '\u{E04B}',
-        blurb: "Hide every on-screen sign of Trackside. Your menu key still opens this menu so you \
+        blurb: "Hide every on-screen sign of Tokei. Your menu key still opens this menu so you \
                 can switch it back off - nothing else draws.",
         controls: vec![Ctrl::Toggle {
             id: "streamer",

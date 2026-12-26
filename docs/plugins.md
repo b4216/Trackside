@@ -1,6 +1,6 @@
-# Writing Plugins for Trackside
+# Writing Plugins for Tokei
 
-This fork of Trackside ships an automatic plugin loader and a declarative, zero-boilerplate settings UI system. Drop a DLL into `trackside_plugins\` to run custom code in the game process, and drop a companion `*.menu.cfg` schema next to it to expose live settings under **Plugins → Local plugins** without modifying Trackside itself.
+This fork of Tokei ships an automatic plugin loader and a declarative, zero-boilerplate settings UI system. Drop a DLL into `trackside_plugins\` to run custom code in the game process, and drop a companion `*.menu.cfg` schema next to it to expose live settings under **Plugins → Local plugins** without modifying Tokei itself.
 
 ---
 
@@ -11,10 +11,10 @@ All paths below are relative to the game folder (`<game_dir>\`, next to `Umamusu
 ```text
 <game_dir>\
 ├── UmamusumePrettyDerby.exe
-├── version.dll                       # Trackside loader proxy
-├── trackside.dll                     # Trackside overlay
+├── version.dll                       # Tokei loader proxy
+├── trackside.dll                     # Tokei overlay
 ├── trackside_version.dll             # Forwarded system version.dll
-├── my_plugin.cfg                     # Default config file read/written by Trackside
+├── my_plugin.cfg                     # Default config file read/written by Tokei
 ├── trackside-logs\
 │   └── trackside-plugins.log         # Log output for SDK v3 plugins & loader notes
 └── trackside_plugins\
@@ -34,11 +34,11 @@ At startup, the `version.dll` proxy (`proxy/src/lib.rs`) runs the following sequ
 4. It calls `LoadLibraryW` on every `*.dll` found in `<game_dir>\trackside_plugins\`.
 5. It loads `trackside.dll`.
 
-Trackside supports two kinds of plugins in `trackside_plugins\`:
+Tokei supports two kinds of plugins in `trackside_plugins\`:
 
 ### 1. Standalone Native DLLs
 
-A standalone DLL requires no SDK or Trackside dependency. From `DllMain`, call `DisableThreadLibraryCalls` and spawn a worker thread. From that worker thread, you can safely perform file I/O, install hooks (e.g. `retour` or MinHook), and resolve IL2CPP APIs from `GameAssembly.dll`.
+A standalone DLL requires no SDK or Tokei dependency. From `DllMain`, call `DisableThreadLibraryCalls` and spawn a worker thread. From that worker thread, you can safely perform file I/O, install hooks (e.g. `retour` or MinHook), and resolve IL2CPP APIs from `GameAssembly.dll`.
 
 ### 2. Hachimi SDK v3 Plugins
 
@@ -52,11 +52,11 @@ pub unsafe extern "C" fn hachimi_init(
 ) -> InitResult // Ok = 1, Error = 0
 ```
 
-Once IL2CPP is initialized, Trackside scans `trackside_plugins\*.dll` (sorted alphabetically) and invokes `hachimi_init` with `version = 3` and a 66-slot ABI-compatible vtable (`native/src/hachimi_compat/vtable.rs`):
+Once IL2CPP is initialized, Tokei scans `trackside_plugins\*.dll` (sorted alphabetically) and invokes `hachimi_init` with `version = 3` and a 66-slot ABI-compatible vtable (`native/src/hachimi_compat/vtable.rs`):
 
 - **Implemented slots:**
   - `hachimi_instance`, `hachimi_get_interceptor`
-  - `interceptor_hook`, `interceptor_hook_vtable`, `interceptor_get_trampoline_addr`, `interceptor_unhook` (backed by Trackside's `retour` hook engine)
+  - `interceptor_hook`, `interceptor_hook_vtable`, `interceptor_get_trampoline_addr`, `interceptor_unhook` (backed by Tokei's `retour` hook engine)
   - IL2CPP reflection & runtime helpers (`il2cpp_resolve_symbol`, `il2cpp_resolve_icall`, `il2cpp_get_assembly_image`, `il2cpp_get_class`, `il2cpp_get_method*`, `il2cpp_find_nested_class`, `il2cpp_class_get_methods`, field getters/setters, `il2cpp_object_new`, `il2cpp_runtime_object_init`, `il2cpp_unbox`, `il2cpp_create_array`, `il2cpp_get_singleton_like_instance`, `il2cpp_get_main_thread`, `il2cpp_get_attached_threads`, `il2cpp_schedule_on_thread`, and `il2cpp_string_*`)
   - `log` (writes formatted `[LEVEL] target: message` lines to `trackside-logs\trackside-plugins.log`)
   - `hachimi_register_on_game_initialized` (invoked immediately since IL2CPP is already ready)
@@ -65,10 +65,10 @@ Once IL2CPP is initialized, Trackside scans `trackside_plugins\*.dll` (sorted al
 - **Limitations & stubbed slots:**
   - `il2cpp_get_method_overload` and `il2cpp_get_method_overload_addr` resolve best-effort by method name and argument count rather than exact parameter types.
   - `hachimi_register_present_callback` returns `true` as a no-op (per-frame callbacks are not driven into the render loop).
-  - `gui_*` and `android_dex_*` slots are stubbed (return `false` or `0`). Use `*.menu.cfg` to expose settings in Trackside's menu instead of `gui_*`.
+  - `gui_*` and `android_dex_*` slots are stubbed (return `false` or `0`). Use `*.menu.cfg` to expose settings in Tokei's menu instead of `gui_*`.
 - **Coexistence notes:**
-  - If a DLL with the same filename is already loaded from another directory (for example, loaded by Hachimi itself), Trackside skips calling `hachimi_init` on the copy in `trackside_plugins\` to avoid double-hooking.
-  - If any external SDK plugin other than `horseACT.dll` initializes via `hachimi_init`, Trackside stands down its built-in CarrotBlender UDP companion feed so the two do not double-send on port `17230`.
+  - If a DLL with the same filename is already loaded from another directory (for example, loaded by Hachimi itself), Tokei skips calling `hachimi_init` on the copy in `trackside_plugins\` to avoid double-hooking.
+  - If any external SDK plugin other than `horseACT.dll` initializes via `hachimi_init`, Tokei stands down its built-in CarrotBlender UDP companion feed so the two do not double-send on port `17230`.
 
 ---
 
@@ -76,10 +76,10 @@ Once IL2CPP is initialized, Trackside scans `trackside_plugins\*.dll` (sorted al
 
 Any plugin can place a `<name>.menu.cfg` file in `trackside_plugins\` to render a native settings card under **Plugins → Local plugins**.
 
-- Trackside scans `trackside_plugins\*.menu.cfg` sorted alphabetically by file stem (`<id>`), and refreshes the list every ~2 seconds.
+- Tokei scans `trackside_plugins\*.menu.cfg` sorted alphabetically by file stem (`<id>`), and refreshes the list every ~2 seconds.
 - Blank lines and lines starting with `#` are ignored; leading/trailing whitespace around keys, values, and pipe-delimited fields is trimmed.
 - A schema must define at least one valid control to appear.
-- If `trackside_plugins\<dll>` does not exist, Trackside shows `"<dll> not installed in trackside_plugins\"` instead of rendering the controls.
+- If `trackside_plugins\<dll>` does not exist, Tokei shows `"<dll> not installed in trackside_plugins\"` instead of rendering the controls.
 
 ### Header Metadata (`key=value`)
 
@@ -104,7 +104,7 @@ Any plugin can place a `<name>.menu.cfg` file in `trackside_plugins\` to render 
 
 ### Config File Format & Round-Tripping
 
-Trackside reads and writes the target `config` file as plain UTF-8 `key=value` lines:
+Tokei reads and writes the target `config` file as plain UTF-8 `key=value` lines:
 
 ```ini
 # My Plugin configuration (auto-saved)
@@ -118,11 +118,11 @@ internal_state=42
 
 ---
 
-## Trackside Native Plugin API (`v1`)
+## Tokei Native Plugin API (`v1`)
 
-Standalone plugins in `trackside_plugins\` can also resolve Trackside's exported C-ABI functions directly from `trackside.dll` (via `GetModuleHandleW("trackside.dll")` + `GetProcAddress`) to observe decrypted game traffic, render Trackside-styled floating HUDs, and handle button clicks from either HUDs or `*.menu.cfg` `action|` rows.
+Standalone plugins in `trackside_plugins\` can also resolve Tokei's exported C-ABI functions directly from `trackside.dll` (via `GetModuleHandleW("trackside.dll")` + `GetProcAddress`) to observe decrypted game traffic, render Tokei-styled floating HUDs, and handle button clicks from either HUDs or `*.menu.cfg` `action|` rows.
 
-All plugin callbacks are invoked inside Trackside's SEH guard so a faulting plugin cannot crash the game.
+All plugin callbacks are invoked inside Tokei's SEH guard so a faulting plugin cannot crash the game.
 
 ### Exported Functions
 
@@ -151,7 +151,7 @@ bool     trackside_unregister_action_cb(const uint8_t* id_ptr, size_t id_len);
 
 ### HUD JSON Schema
 
-Floating HUDs are rendered inside Trackside's existing ImGui pass using the active silk theme, and automatically hide in Streamer Mode.
+Floating HUDs are rendered inside Tokei's existing ImGui pass using the active silk theme, and automatically hide in Streamer Mode.
 
 ```json
 {
@@ -293,6 +293,6 @@ Compile with `cargo build --release` and copy `target\release\my_plugin.dll` alo
 
 - **Never do work in `DllMain`.** Avoid file I/O, hooking, `LoadLibrary`, or locking inside `DllMain` to prevent loader-lock deadlocks. Spawn a worker thread and return `1`.
 - **`config=` is relative to `<game_dir>\`, not `trackside_plugins\`.** Set `config=trackside_plugins\my_plugin.cfg` explicitly if you want your config file inside the plugins folder.
-- **Skip competing ImGui / D3D11 hooks.** Trackside already hooks `Present` and owns the overlay menu. Expose settings through `*.menu.cfg` rather than creating a second overlay context.
-- **Preserve unknown keys on write.** If your plugin writes back to its own `.cfg` file, update keys in place so Trackside-managed keys and plugin-internal keys coexist cleanly.
+- **Skip competing ImGui / D3D11 hooks.** Tokei already hooks `Present` and owns the overlay menu. Expose settings through `*.menu.cfg` rather than creating a second overlay context.
+- **Preserve unknown keys on write.** If your plugin writes back to its own `.cfg` file, update keys in place so Tokei-managed keys and plugin-internal keys coexist cleanly.
 - **Parse configs tolerantly.** Accept comments (`#`), blank lines, whitespace around `=`, and common boolean strings (`true`/`false`, `1`/`0`, `yes`/`no`, `on`/`off`).

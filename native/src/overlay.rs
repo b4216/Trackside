@@ -1299,7 +1299,7 @@ impl HeavenOverlay {
         #[cfg(feature = "banner")]
         let intro_force = &mut self.intro_force;
 
-        ui.window("Trackside")
+        ui.window("Tokei")
             .size([w, h], Condition::FirstUseEver) // initial size; user can drag-resize
             .position(pos, cond)
             .title_bar(false)
@@ -1347,7 +1347,7 @@ impl HeavenOverlay {
                     let line_h = 18.0 * scale * s;
                     let _t = TITLE_FONT.with(|c| c.get()).map(|f| ui.push_font(f));
                     ui.set_window_font_scale(scale * s);
-                    let label = "Trackside";
+                    let label = "Tokei";
                     let tw = ui.calc_text_size(label)[0];
                     ui.set_cursor_pos([((sbw - tw) * 0.5).max(10.0), top]);
                     ui.text_colored(TEXT, label);
@@ -1488,7 +1488,7 @@ impl HeavenOverlay {
 
                 // Discreet footer pinned to the very bottom of the sidebar.
                 {
-                    let ft = concat!("v", env!("CARGO_PKG_VERSION"), "   \u{00b7}   TheCing");
+                    let ft = concat!("v", env!("CARGO_PKG_VERSION"), "   \u{00b7}   Tokei");
                     let [fw, fh] = ui.calc_text_size(ft);
                     ui.get_window_draw_list().add_text(
                         [p0[0] + (sbw - fw) * 0.5, p0[1] + wsz[1] - fh - 4.0 * s],
@@ -1527,11 +1527,11 @@ impl HeavenOverlay {
                     let hy = sp[1] + bh * 0.5 - 9.0 * s;
                     let hw = if let Some(f) = tf {
                         let _t = ui.push_font(f);
-                        ui.get_window_draw_list().add_text([hx, hy], TEXT, "Trackside");
-                        ui.calc_text_size("Trackside")[0]
+                        ui.get_window_draw_list().add_text([hx, hy], TEXT, "Tokei");
+                        ui.calc_text_size("Tokei")[0]
                     } else {
-                        ui.get_window_draw_list().add_text([hx, hy], TEXT, "Trackside");
-                        ui.calc_text_size("Trackside")[0]
+                        ui.get_window_draw_list().add_text([hx, hy], TEXT, "Tokei");
+                        ui.calc_text_size("Tokei")[0]
                     };
                     ui.get_window_draw_list().add_text(
                         [hx + hw + 8.0 * s, sp[1] + bh * 0.5 - 7.0 * s],
@@ -1805,7 +1805,7 @@ impl HeavenOverlay {
                                         }
                                         Ctrl::Custom(Custom::Updates) => {
                                             ui.text_colored(DIM, "Current version");
-                                            ui.text_colored(accent(), concat!("Trackside  v", env!("CARGO_PKG_VERSION")));
+                                            ui.text_colored(accent(), concat!("Tokei  v", env!("CARGO_PKG_VERSION")));
                                             let ust = crate::selfupdate::status();
                                             ui.dummy([0.0, 4.0 * zk(ui)]);
                                             ui.text_colored(DIM, "Status:");
@@ -1875,7 +1875,7 @@ impl HeavenOverlay {
                                         Ctrl::Custom(Custom::Credits) => {
                                             ui.dummy([0.0, 6.0 * zk(ui)]);
                                             if btn(ui, "##gh", "GitHub") {
-                                                open_url("https://github.com/TheCing/Trackside");
+                                                open_url("https://github.com/b4216/Tokei");
                                             }
                                             ui.same_line();
                                             if btn(ui, "##chl", "Changelog") {
@@ -1886,8 +1886,8 @@ impl HeavenOverlay {
                                             ui.dummy([0.0, 6.0 * zk(ui)]);
                                             reset_button(ui);
                                             ui.dummy([0.0, 8.0 * zk(ui)]);
-                                            ui.text_colored(accent(), concat!("Trackside  v", env!("CARGO_PKG_VERSION")));
-                                            ui.text_colored(DIM, "by TheCing \u{00b7} a fork of Heaven by Night DC");
+                                            ui.text_colored(accent(), concat!("Tokei  v", env!("CARGO_PKG_VERSION")));
+                                            ui.text_colored(DIM, "forked from Trackside by TheCing (Heaven by Night DC)");
                                         }
                                         Ctrl::Custom(Custom::TeamTrials) => {
                                             ui.dummy([0.0, 6.0 * zk(ui)]);
@@ -2029,7 +2029,7 @@ impl HeavenOverlay {
         #[cfg(feature = "banner")]
         let intro_force = &mut self.intro_force;
 
-        ui.window("Trackside \u{00b7} Controls")
+        ui.window("Tokei \u{00b7} Controls")
             .size(win_size, Condition::FirstUseEver)
             .position(win_pos, cond)
             .title_bar(false)
@@ -2323,7 +2323,7 @@ impl HeavenOverlay {
 
                 ui.separator();
                 ui.text_colored(DIM, ipc::status());
-                ui.text_colored(accent(), concat!("Trackside v", env!("CARGO_PKG_VERSION")));
+                ui.text_colored(accent(), concat!("Tokei v", env!("CARGO_PKG_VERSION")));
                 ui.text_colored(DIM, "by TheCing \u{00b7} a fork of Heaven by Night DC");
                 persist_window(ui, "controls"); // remember the classic menu's moved/resized geometry
             });
@@ -2377,7 +2377,7 @@ fn cat_icon(name: &str) -> &'static str {
 
 fn draw_first_launch_hint(ui: &Ui) {
     let key = MENU_KEYS[menu_key_idx()].0;
-    let label = format!("Press  {key}  to open Trackside");
+    let label = format!("Press  {key}  to open Tokei");
     let [dw, _dh] = ui.io().display_size;
     let tw = ui.calc_text_size(&label)[0];
     let (padx, pady) = (16.0_f32, 8.0_f32);
@@ -3671,7 +3671,7 @@ fn draw_room_finder(ui: &Ui, w: f32) {
             changed = true;
         }
         ui.same_line();
-        help_icon(ui, "When a matching room is found and Auto-open is on, Trackside jumps to the runner-entry screen and loads this saved My Runners team automatically. Pair with Auto-confirm to send the entry the instant the room opens. Requires you to have saved the team in-game.");
+        help_icon(ui, "When a matching room is found and Auto-open is on, Tokei jumps to the runner-entry screen and loads this saved My Runners team automatically. Pair with Auto-confirm to send the entry the instant the room opens. Requires you to have saved the team in-game.");
         if f.preset_slot > 0 && f.auto_join {
             let ac = f.auto_confirm;
             if toggle_row(ui, "##rfautoconfirm", "Auto-confirm entry (join instantly)", ac, w) {
@@ -4496,7 +4496,7 @@ fn draw_horseact(ui: &Ui, w: f32) {
         ui.same_line();
         help_icon(
             ui,
-            "horseACT by ayaliz, run as a plugin through Trackside's built-in host. It is downloaded \
+            "horseACT by ayaliz, run as a plugin through Tokei's built-in host. It is downloaded \
              from its own GitHub releases, never bundled, so what you run is always the current \
              upstream format that Hakuraku expects. Races, Team Trials results and veterans.json \
              land in trackside-races\\Saved races. While it is active the built-in exporters below \
@@ -4690,7 +4690,7 @@ fn draw_race_summary_window(ui: &Ui) {
     let _style = panel_style(ui);
     let _widgets = opt_widget_style(ui);
     let _rounding = ui.push_style_var(StyleVar::WindowRounding(12.0));
-    ui.window("Trackside \u{00b7} Race summary")
+    ui.window("Tokei \u{00b7} Race summary")
         .position([px, py], Condition::FirstUseEver)
         .size([sw, sh], Condition::FirstUseEver)
         .title_bar(false)
@@ -5042,7 +5042,7 @@ fn draw_skill_optimizer(ui: &Ui) {
     let _style = panel_style(ui);
     let _widgets = opt_widget_style(ui);
     let _rounding = ui.push_style_var(StyleVar::WindowRounding(12.0));
-    ui.window("Trackside \u{00b7} Skill Optimizer")
+    ui.window("Tokei \u{00b7} Skill Optimizer")
         .position([px, py], Condition::FirstUseEver)
         .size([sw, sh], Condition::FirstUseEver)
         .title_bar(false)
@@ -5079,7 +5079,7 @@ fn draw_skill_optimizer(ui: &Ui) {
                 {
                     let dl = ui.get_window_draw_list();
                     ui.set_window_font_scale(s * 0.78);
-                    dl.add_text([tx, p[1]], DIM, "Trackside");
+                    dl.add_text([tx, p[1]], DIM, "Tokei");
                     ui.set_window_font_scale(s);
                 }
                 {
@@ -5601,7 +5601,7 @@ fn draw_battle_callout(ui: &Ui) {
     let fr = sta(f.hp, f.max_hp);
     let rr = sta(rival.hp, rival.max_hp);
     let _style = panel_style(ui);
-    ui.window("Trackside \u{00b7} Battle")
+    ui.window("Tokei \u{00b7} Battle")
         .position([px, py], Condition::FirstUseEver)
         .size([sw, sh], Condition::FirstUseEver)
         .title_bar(false)
@@ -5682,7 +5682,7 @@ fn draw_timing_tower(ui: &Ui, x: f32, y: f32) {
         .map(|r| (r[2], r[3]))
         .unwrap_or((base_w * tele * dpi(ui), base_h * tele * dpi(ui)));
     let _style = panel_style(ui);
-    ui.window("Trackside \u{00b7} Timing Tower")
+    ui.window("Tokei \u{00b7} Timing Tower")
         .position([px, py], Condition::FirstUseEver)
         .size([sw, sh], Condition::FirstUseEver)
         .title_bar(false)
@@ -5892,7 +5892,7 @@ fn draw_freecam_telemetry(ui: &Ui, x: f32, y: f32, cond: Condition) {
         .map(|r| (r[2], r[3]))
         .unwrap_or((base_w * tele * dpi(ui), 440.0 * tele * dpi(ui)));
     let _style = panel_style(ui);
-    ui.window("Trackside \u{00b7} Freecam Telemetry")
+    ui.window("Tokei \u{00b7} Freecam Telemetry")
         .position([px, py], Condition::FirstUseEver)
         .size([sw, sh], Condition::FirstUseEver)
         .title_bar(false)

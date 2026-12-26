@@ -1,7 +1,7 @@
 # Race Director
 
 Race Director adds a chase camera and a live race HUD to any race. It only reads the race and
-never changes it or its result. Open the Trackside menu with **Insert** and go to the
+never changes it or its result. Open the Tokei menu with **Insert** and go to the
 **Race Director** tab.
 
 ---

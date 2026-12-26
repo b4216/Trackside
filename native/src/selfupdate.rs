@@ -65,7 +65,7 @@ const UPDATE_TOKEN: Option<&str> = option_env!("TRACKSIDE_UPDATE_TOKEN");
 /// binary must never carry that string — and with `option_env!` it simply doesn't.
 const UPDATE_SENTINEL: Option<&str> = option_env!("TRACKSIDE_UPDATE_SENTINEL");
 
-const PUBLIC_REPO: &str = "b4216/Trackside";
+const PUBLIC_REPO: &str = "b4216/Tokei";
 const PRIVATE_REPO: &str = "TheCing/Trackside-Private";
 const REPO: &str = if IS_PRIVATE_CHANNEL { PRIVATE_REPO } else { PUBLIC_REPO };
 
